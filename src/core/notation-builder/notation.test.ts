@@ -38,6 +38,18 @@ function n(midi: number, startTick: number, durationTicks: number, hand: Hand = 
 const show = (evs: NotationEvent[]) =>
   evs.map((e) => `${e.rest ? 'r' : e.keys.join('+')}:${e.value}${'.'.repeat(e.dots)}${e.tieNext ? '~' : ''}`);
 
+describe('Zwei Töne gleichzeitig', () => {
+  it('setzt Powerchord und Leittöne als Akkorde, in einer Hand oder auf beide verteilt', () => {
+    const opts = { key: null, measures: measures44(1) };
+    const one = buildNotation([n(48, 0, 1920, 'left'), n(55, 0, 1920, 'left')], opts.measures, PPQ, opts);
+    const m = one.measures[0]!;
+    expect(show(m.bass)).toEqual(['c/3+g/3:1']);
+    const two = buildNotation([n(53, 0, 1920, 'left'), n(59, 0, 1920)], opts.measures, PPQ, opts);
+    expect(show(two.measures[0]!.treble)).toEqual(['b/3:1']);
+    expect(show(two.measures[0]!.bass)).toEqual(['f/3:1']);
+  });
+});
+
 describe('Notenwerte zerlegen', () => {
   it('nutzt Punktierungen und Zählzeiten', () => {
     expect(splitDuration(0, 720, PPQ).map((p) => `${p.value}${p.dots ? '.' : ''}`)).toEqual(['4.']);

@@ -189,7 +189,9 @@ export function suggestNext(
   const from = current ? romanFor(current, key, style) : null;
   const table = style?.degrees[key.mode] ?? scaleChords(key);
   const row =
-    (from && (transitions[from.numeral] ?? (style && resolutionRow(from, key, table)))) ??
+    (from &&
+      (transitions[from.numeral] ??
+        (style && !(style.legacy && variety === 0) ? resolutionRow(from, key, table) : undefined))) ??
     transitions.start ??
     {};
   const merged: Record<string, number> = { ...row };
@@ -223,7 +225,9 @@ export function suggestNext(
       (x) =>
         !current ||
         x.rootPc !== pc(current.rootPc) ||
-        (from !== null && row[x.numeral] !== undefined && (isSus(x.cls) || isSus(from.cls))),
+        (from !== null &&
+          transitions[from.numeral]?.[x.numeral] !== undefined &&
+          (isSus(x.cls) || isSus(from.cls))),
     );
   return drawChords(pool, count, { variety, rng: opts.rng ?? Math.random, memory: opts.memory });
 }

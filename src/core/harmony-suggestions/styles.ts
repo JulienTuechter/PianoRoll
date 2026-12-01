@@ -26,6 +26,8 @@ export interface Style {
   progressions: Record<Mode, readonly (readonly string[])[]>;
   /** Wie stark eine begonnene Progression ihren nächsten Akkord bevorzugt (Anteil der Zeilensumme) */
   patternBoost: number;
+  /** Bei Abwechslung 0 exakt die ursprüngliche Logik: leiterfremde Dominanten lösen sich dann nicht gezielt auf */
+  legacy?: boolean;
   /** Akkordklassen, bei denen in „Auto“ zwei Töne reichen, und welche das sind */
   light: Partial<Record<ChordClass, LightShape>>;
   /** Alle Stufen, die in den Übergangstabellen vorkommen */
@@ -285,6 +287,7 @@ const CLASSICAL: Style = {
   },
   // Die Übergangstabelle bildet die Kadenzen bereits ab; kein Aufschlag, damit die Reihenfolge wie bisher bleibt
   patternBoost: 0,
+  legacy: true,
   light: {},
   degrees: { major: MAJOR, minor: MINOR },
 };
