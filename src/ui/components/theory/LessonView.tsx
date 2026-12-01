@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Lesson } from '../../../core/theory/lessons';
 import { useT } from '../../i18n';
+import { Explorer } from './Explorers';
 import { TaskRunner } from './TaskRunner';
 import { useText } from './useText';
 
@@ -31,6 +32,7 @@ export function LessonView({ lesson }: { lesson: Lesson }) {
               <p key={i}>{text(p)}</p>
             ))}
           </div>
+          <Explorer explore={lesson.explore} />
         </>
       ) : (
         <TaskRunner lesson={lesson} />

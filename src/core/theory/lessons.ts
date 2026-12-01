@@ -2,6 +2,11 @@
  * Lektionen als Daten: Modul → Lektion → Erklärtext, interaktiver Teil und Aufgaben.
  * Ein neues Modul ist eine Datei in modules/ und ein Eintrag in MODULES.
  */
+import { chordsModule } from './modules/chords';
+import { circleModule } from './modules/circle';
+import { functionsModule } from './modules/functions';
+import { intervalsModule } from './modules/intervals';
+import { scalesModule } from './modules/scales';
 import type { ChordType, LocalText, ScaleType } from './music';
 import type { Task } from './task';
 
@@ -31,7 +36,13 @@ export interface Module {
   lessons: readonly Lesson[];
 }
 
-export const MODULES: readonly Module[] = [];
+export const MODULES: readonly Module[] = [
+  circleModule,
+  intervalsModule,
+  scalesModule,
+  chordsModule,
+  functionsModule,
+];
 
 export const LESSONS: readonly Lesson[] = MODULES.flatMap((m) => m.lessons);
 
