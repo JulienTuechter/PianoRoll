@@ -5,6 +5,7 @@ import { allKeys, sameKey, type MusicalKey } from '../../core/key-detection/key'
 import { chordDescription, keyName, surpriseText } from '../../i18n/music';
 import { showGhost, surprise, togglePin } from '../harmony-service';
 import { useT } from '../i18n';
+import { BluesGuide } from './BluesGuide';
 import { SuggestionSettings } from './SuggestionSettings';
 import { transport } from '../runtime';
 import { useApp } from '../store/app-store';
@@ -141,6 +142,7 @@ function FreePlay({ onStage }: { onStage: boolean }) {
       </label>
 
       <SuggestionSettings />
+      {!onStage && <BluesGuide />}
 
       {!onStage && suggestions.length > 0 && (
         <>

@@ -5,6 +5,7 @@
 import { detectChord, respell, type DetectedChord } from '../core/chord-detection/chord';
 import { analyzeSongChords, harmonicWindows, songHistogram } from '../core/chord-detection/song-chords';
 import {
+  chordFromScale,
   romanFor,
   scalePcs,
   suggestNext,
@@ -12,6 +13,7 @@ import {
   type ChordSuggestion,
   type Voicing,
 } from '../core/harmony-suggestions/harmony';
+import { advanceBlues, bluesDegree, STYLES, type Style } from '../core/harmony-suggestions/styles';
 import { surpriseChord } from '../core/harmony-suggestions/surprise';
 import { SuggestionMemory } from '../core/harmony-suggestions/variation';
 import { parseKey, sameKey, speller, type MusicalKey } from '../core/key-detection/key';
@@ -59,6 +61,26 @@ function toChips(list: ChordSuggestion[]): SuggestionChip[] {
 const memory = new SuggestionMemory(12);
 /** Aktueller Wurf. Neu gewürfelt wird nur bei einem neu gespielten Akkord oder geänderten Vorgaben. */
 let roll: { sig: string; chips: SuggestionChip[] } = { sig: '', chips: [] };
+/** Position im 12-Takt-Schema: der Takt, dessen Akkord als Nächstes erwartet wird */
+let bluesBar = 0;
+
+function currentStyle(): Style {
+  return STYLES[useSettings.getState().harmonyStyle] ?? STYLES.pop;
+}
+
+function bluesGuideActive(): boolean {
+  const s = useSettings.getState();
+  return s.harmonyStyle === 'blues' && s.harmonyBlues12;
+}
+
+/** 12-Takt-Schema von vorn beginnen. */
+export function resetBlues(): void {
+  bluesBar = 0;
+  useHarmony.getState().set({ bluesBar });
+  roll = { ...roll, sig: '' };
+  recompute();
+}
+
 const NO_CHIPS: SuggestionChip[] = [];
 let rollMs = -Infinity;
 /** Nacheinander gegriffene Töne (C → Cmaj7) innerhalb dieser Zeit sind ein Akkord, also ein Wurf */
@@ -67,13 +89,23 @@ const SAME_CHORD_MS = 250;
 /** Vorschläge zum Akkord: bei neuem Akkord oder geänderten Vorgaben würfeln, sonst die vorhandenen. */
 function suggestionsFor(chord: DetectedChord | null, key: MusicalKey, newChord: boolean): SuggestionChip[] {
   const { harmonyVariety } = useSettings.getState();
-  const sig = [key.tonicPc, key.mode, harmonyVariety].join('|');
+  const style = currentStyle();
+  const guide = bluesGuideActive();
+  const sig = [key.tonicPc, key.mode, harmonyVariety, style.id, guide].join('|');
   if (!newChord && sig === roll.sig) return roll.chips;
   const now = performance.now();
   // Geänderte Vorgaben oder ein noch wachsender Akkord ersetzen den letzten Wurf
-  if (!newChord || now - rollMs < SAME_CHORD_MS) memory.pop();
-  const list = suggestNext(chord, key, 6, { variety: harmonyVariety, memory });
-  const numeral = chord ? romanFor(chord, key)?.numeral : undefined;
+  const growing = newChord && now - rollMs < SAME_CHORD_MS;
+  if (!newChord || growing) memory.pop();
+  let list = suggestNext(chord, key, 6, { variety: harmonyVariety, memory, style });
+  if (guide) {
+    // Der Akkord des nächsten Takts steht immer vorn, auch wenn er sich wiederholt
+    if (newChord && !growing && chord) bluesBar = advanceBlues(bluesBar, chord.rootPc, key);
+    const next = { ...chordFromScale(bluesDegree(bluesBar, key.mode), key), probability: 1 };
+    list = [next, ...list.filter((c) => c.numeral !== next.numeral)].slice(0, 6);
+    useHarmony.getState().set({ bluesBar });
+  }
+  const numeral = chord ? romanFor(chord, key, style)?.numeral : undefined;
   memory.push(chord && numeral ? { numeral, rootPc: chord.rootPc } : null, list);
   roll = { sig, chips: toChips(list) };
   if (newChord) rollMs = now;
@@ -121,7 +153,7 @@ function recompute(afterNoteOn = false): void {
     // Schreibweise an die (evtl. neue) Tonart anpassen
     chord = respell(chord, spell);
   }
-  const numeral = chord && key ? (romanFor(chord, key)?.numeral ?? null) : null;
+  const numeral = chord && key ? (romanFor(chord, key, currentStyle())?.numeral ?? null) : null;
   const suggestions = key ? suggestionsFor(chord, key, newChord) : NO_CHIPS;
 
   const isSounding = now !== null && now.symbol === chord?.symbol;
@@ -239,6 +271,8 @@ export function startHarmony(): () => void {
       s.harmonyKey !== prev.harmonyKey ||
       s.harmonyScaleTones !== prev.harmonyScaleTones ||
       s.harmonyAutoGhost !== prev.harmonyAutoGhost ||
+      s.harmonyStyle !== prev.harmonyStyle ||
+      s.harmonyBlues12 !== prev.harmonyBlues12 ||
       s.harmonyVariety !== prev.harmonyVariety ||
       s.harmonyFree !== prev.harmonyFree
     ) {
@@ -270,5 +304,6 @@ export function resetKeyTracker(): void {
   tracker.reset();
   estimated = null;
   memory.clear();
+  bluesBar = 0;
   recompute();
 }

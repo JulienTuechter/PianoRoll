@@ -24,6 +24,8 @@ interface HarmonyState {
   keySource: KeySource;
   keyConfidence: number;
   suggestions: SuggestionChip[];
+  /** Stil Blues mit Führung: erwarteter Takt (0..11) */
+  bluesBar: number;
   /** Stück */
   songKey: MusicalKey | null;
   segments: ChordSegment[];
@@ -40,6 +42,7 @@ export const useHarmony = create<HarmonyState>()((set) => ({
   keySource: 'none',
   keyConfidence: 0,
   suggestions: [],
+  bluesBar: 0,
   songKey: null,
   segments: [],
   pinned: null,

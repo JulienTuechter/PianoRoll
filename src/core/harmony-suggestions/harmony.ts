@@ -1,23 +1,21 @@
 import { Note } from 'tonal';
-import type { ChordQuality, DetectedChord } from '../chord-detection/chord';
+import type { DetectedChord } from '../chord-detection/chord';
 import { keyTonicName, pc, type MusicalKey } from '../key-detection/key';
+import {
+  CLASS_PCS,
+  CLASS_SUFFIX,
+  compatibleClasses,
+  DEGREES,
+  type ChordClass,
+  type HarmonicFunction,
+  type ScaleChord,
+} from './degrees';
+import type { Style } from './styles';
 import { drawChords, type Rng, type SuggestionMemory } from './variation';
 
-/** Harmonische Grundklasse für die Stufenzuordnung */
-export type ChordClass = 'maj' | 'min' | 'dim' | 'aug' | 'dom7' | 'hdim7' | 'dim7';
+export type { ChordClass, HarmonicFunction, ScaleChord } from './degrees';
 
-export type HarmonicFunction = 'tonic' | 'subdominant' | 'dominant';
-
-export interface ScaleChord {
-  numeral: string;
-  /** Intervall des Grundtons zur Tonika (tonal-Notation, z. B. "5P") */
-  interval: string;
-  semitones: number;
-  cls: ChordClass;
-  fn: HarmonicFunction;
-}
-
-const MAJOR: ScaleChord[] = [
+export const MAJOR: ScaleChord[] = [
   { numeral: 'I', interval: '1P', semitones: 0, cls: 'maj', fn: 'tonic' },
   { numeral: 'ii', interval: '2M', semitones: 2, cls: 'min', fn: 'subdominant' },
   { numeral: 'iii', interval: '3M', semitones: 4, cls: 'min', fn: 'tonic' },
@@ -30,7 +28,7 @@ const MAJOR: ScaleChord[] = [
   { numeral: 'vii°', interval: '7M', semitones: 11, cls: 'dim', fn: 'dominant' },
 ];
 
-const MINOR: ScaleChord[] = [
+export const MINOR: ScaleChord[] = [
   { numeral: 'i', interval: '1P', semitones: 0, cls: 'min', fn: 'tonic' },
   { numeral: 'ii°', interval: '2M', semitones: 2, cls: 'dim', fn: 'subdominant' },
   { numeral: 'III', interval: '3m', semitones: 3, cls: 'maj', fn: 'tonic' },
@@ -43,7 +41,8 @@ const MINOR: ScaleChord[] = [
   { numeral: 'vii°7', interval: '7M', semitones: 11, cls: 'dim7', fn: 'dominant' },
 ];
 
-type Table = Record<string, Record<string, number>>;
+/** Stufe (bzw. „start“) → Folgestufe → Gewicht */
+export type TransitionTable = Record<string, Record<string, number>>;
 
 /** Mindestanzahl Vorschläge (Anforderung: 4–6) */
 const MIN_SUGGESTIONS = 4;
@@ -52,7 +51,7 @@ const MIN_SUGGESTIONS = 4;
  * Übergangsgewichte nach Funktionsharmonik (Kadenzen, Quintfall, Trugschluss V→vi bzw. V→VI,
  * Plagalschluss IV→I, Moll-Subdominante iv in Dur …). Werte werden normiert.
  */
-const MAJOR_TRANSITIONS: Table = {
+export const MAJOR_TRANSITIONS: TransitionTable = {
   start: { I: 30, IV: 20, V: 18, vi: 14, ii: 10, V7: 8 },
   I: { IV: 25, V: 22, vi: 18, ii: 13, V7: 9, iii: 5, 'vii°': 4, '♭VII': 4 },
   ii: { V: 40, V7: 32, 'vii°': 9, IV: 6, I: 5, vi: 5, iii: 3 },
@@ -66,7 +65,7 @@ const MAJOR_TRANSITIONS: Table = {
   'vii°': { I: 70, iii: 10, vi: 10, V: 10 },
 };
 
-const MINOR_TRANSITIONS: Table = {
+export const MINOR_TRANSITIONS: TransitionTable = {
   start: { i: 30, iv: 20, V: 15, VI: 15, III: 10, V7: 10 },
   i: { iv: 24, V: 18, VI: 17, III: 10, VII: 10, V7: 10, 'ii°': 6, v: 5 },
   'ii°': { V: 45, V7: 35, 'vii°7': 10, i: 5, iv: 5 },
@@ -84,66 +83,28 @@ export function scaleChords(key: MusicalKey): ScaleChord[] {
   return key.mode === 'major' ? MAJOR : MINOR;
 }
 
-const CLASS_PCS: Record<ChordClass, number[]> = {
-  maj: [0, 4, 7],
-  min: [0, 3, 7],
-  dim: [0, 3, 6],
-  aug: [0, 4, 8],
-  dom7: [0, 4, 7, 10],
-  hdim7: [0, 3, 6, 10],
-  dim7: [0, 3, 6, 9],
-};
-
-const CLASS_SUFFIX: Record<ChordClass, string> = {
-  maj: '',
-  min: 'm',
-  dim: '°',
-  aug: '+',
-  dom7: '7',
-  hdim7: 'm7♭5',
-  dim7: '°7',
-};
-
-/** Erkannte Akkordqualität → Kandidatenklassen für die Stufensuche (in Reihenfolge der Passgenauigkeit). */
-function compatibleClasses(q: ChordQuality): ChordClass[] {
-  switch (q) {
-    case 'maj':
-    case 'maj7':
-    case 'maj6':
-    case 'sus2':
-    case 'sus4':
-      return ['maj', 'dom7'];
-    case 'dom7':
-      return ['dom7', 'maj'];
-    case 'min':
-    case 'min7':
-    case 'min6':
-      return ['min'];
-    case 'dim':
-      return ['dim', 'dim7', 'hdim7'];
-    case 'hdim7':
-      return ['hdim7', 'dim', 'dim7'];
-    case 'dim7':
-      return ['dim7', 'dim'];
-    case 'aug':
-      return ['aug', 'maj'];
-    case 'other':
-      return [];
-  }
-}
-
-/** Stufe eines erkannten Akkords in der Tonart (oder null, wenn leiterfremd). */
+/**
+ * Stufe eines erkannten Akkords in der Tonart (oder null, wenn leiterfremd).
+ * Mit Stil werden zuerst dessen Stufen durchsucht (Imaj7, I7, I5 …), dann die klassischen, dann alle bekannten.
+ */
 export function romanFor(
   chord: Pick<DetectedChord, 'rootPc' | 'quality'>,
   key: MusicalKey,
+  style?: Style,
 ): ScaleChord | null {
   const semis = pc(chord.rootPc - key.tonicPc);
-  const table = scaleChords(key);
-  for (const cls of compatibleClasses(chord.quality)) {
-    const hit = table.find((c) => c.semitones === semis && c.cls === cls);
-    if (hit) return hit;
-  }
-  return null;
+  const classes = compatibleClasses(chord.quality);
+  const find = (table: readonly ScaleChord[], allowed: readonly ChordClass[]): ScaleChord | null => {
+    for (const cls of allowed) {
+      const hit = table.find((c) => c.semitones === semis && c.cls === cls);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const classic = find(scaleChords(key), classes);
+  if (!style) return classic;
+  // Zuletzt der ganze Vorrat (z. B. ein gespielter Überraschungsakkord), dort nur mit genau passender Klasse
+  return find(style.degrees[key.mode], classes) ?? classic ?? find(DEGREES[key.mode], classes.slice(0, 1));
 }
 
 export interface ChordSuggestion {
@@ -178,6 +139,34 @@ export interface SuggestOptions {
   variety?: number;
   rng?: Rng;
   memory?: SuggestionMemory | undefined;
+  /** Ohne Stil: klassische Funktionsharmonik */
+  style?: Style;
+}
+
+const isSus = (cls: ChordClass): boolean => cls === 'sus2' || cls === 'sus4';
+
+/** Leiterfremde Dominante ohne eigene Zeile im Stil: löst sich zu ihrer Zielstufe auf. */
+function resolutionRow(
+  from: ScaleChord,
+  key: MusicalKey,
+  table: readonly ScaleChord[],
+): Record<string, number> | undefined {
+  const goal = from.target && DEGREES[key.mode].find((d) => d.numeral === from.target);
+  const to = goal && table.find((d) => d.semitones === goal.semitones);
+  return to ? { [to.numeral]: 80 } : undefined;
+}
+
+/** Nächste Stufen aller Progressionen, in denen die letzten zwei gespielten Stufen aufeinanderfolgen. */
+function patternNext(style: Style, key: MusicalKey, played: readonly string[]): Set<string> {
+  const seq = played.filter((n, i) => n !== played[i - 1]);
+  const [a, b] = seq.slice(-2);
+  const out = new Set<string>();
+  if (seq.length < 2) return out;
+  for (const p of style.progressions[key.mode])
+    p.forEach((n, i) => {
+      if (n === a && p[(i + 1) % p.length] === b) out.add(p[(i + 2) % p.length]!);
+    });
+  return out;
 }
 
 /** Abwechslung 1 mischt jede Stufe der Tonart, die nicht in der Übergangszeile steht, mit diesem Anteil bei. */
@@ -194,10 +183,15 @@ export function suggestNext(
   opts: SuggestOptions = {},
 ): ChordSuggestion[] {
   const variety = opts.variety ?? 0;
-  const transitions = key.mode === 'major' ? MAJOR_TRANSITIONS : MINOR_TRANSITIONS;
-  const from = current ? romanFor(current, key) : null;
-  const row = (from && transitions[from.numeral]) ?? transitions.start ?? {};
-  const table = scaleChords(key);
+  const { style } = opts;
+  const transitions =
+    style?.transitions[key.mode] ?? (key.mode === 'major' ? MAJOR_TRANSITIONS : MINOR_TRANSITIONS);
+  const from = current ? romanFor(current, key, style) : null;
+  const table = style?.degrees[key.mode] ?? scaleChords(key);
+  const row =
+    (from && (transitions[from.numeral] ?? (style && resolutionRow(from, key, table)))) ??
+    transitions.start ??
+    {};
   const merged: Record<string, number> = { ...row };
   // Kurze Zeilen (z. B. nach V7) mit typischen Akkorden der Tonart auffüllen – deutlich schwächer gewichtet
   if (Object.keys(row).length < MIN_SUGGESTIONS + 1) {
@@ -205,6 +199,11 @@ export function suggestNext(
     for (const [numeral, w] of Object.entries(transitions.start ?? {})) {
       if (!(numeral in merged)) merged[numeral] = (w / 100) * rowTotal * 0.15;
     }
+  }
+  if (style && from) {
+    const boost = patternNext(style, key, [...(opts.memory?.playedNumerals ?? []), from.numeral]);
+    const sum = Object.values(row).reduce((a, b) => a + b, 0);
+    for (const n of boost) merged[n] = (merged[n] ?? 0) + sum * style.patternBoost;
   }
   if (variety > 0) {
     const sum = Object.values(merged).reduce((a, b) => a + b, 0) || 1;
@@ -219,7 +218,13 @@ export function suggestNext(
     })
     .filter((x): x is ChordSuggestion => x !== null)
     // gleicher Grundton wie der aktuelle Akkord (z. B. G nach G7) ist kein sinnvoller „nächster“ Akkord
-    .filter((x) => !current || x.rootPc !== pc(current.rootPc));
+    // (Ausnahme: ein Vorhalt, der sich auf demselben Grundton auflöst oder dort entsteht)
+    .filter(
+      (x) =>
+        !current ||
+        x.rootPc !== pc(current.rootPc) ||
+        (from !== null && row[x.numeral] !== undefined && (isSus(x.cls) || isSus(from.cls))),
+    );
   return drawChords(pool, count, { variety, rng: opts.rng ?? Math.random, memory: opts.memory });
 }
 
@@ -242,7 +247,10 @@ export interface Voicing {
  */
 export function voiceChord(rootPc: number, pcs: readonly number[], reference?: readonly number[]): Voicing {
   const bass = 36 + pc(rootPc);
-  const unique = [...new Set(pcs.map(pc))];
+  // Töne vom Grundton aufsteigend, damit auch Nonen und Tredezimen in enger Lage liegen
+  const steps = [...new Set(pcs.map((p) => pc(p - rootPc)))].sort((a, b) => a - b);
+  // Ab fünf Tönen übernimmt der Bass den Grundton allein
+  const unique = (steps.length > 4 ? steps.filter((s) => s !== 0) : steps).map((s) => pc(rootPc + s));
   const candidates: number[][] = [];
   for (let inv = 0; inv < unique.length; inv++) {
     const order = [...unique.slice(inv), ...unique.slice(0, inv)];

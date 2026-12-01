@@ -3,6 +3,7 @@ import { showGhost, surprise } from '../harmony-service';
 import { useT } from '../i18n';
 import { useHarmony } from '../store/harmony-store';
 import { useSettings } from '../store/settings';
+import { BluesGuide } from './BluesGuide';
 import { Chip, chipId } from './HarmonyPanel';
 
 /** Harmonie-Leiste oben auf der Bühne (freies Spiel): Akkord groß, darunter Tonart und Folgeakkorde. */
@@ -44,6 +45,7 @@ export function HarmonyBar() {
           </button>
         </div>
       )}
+      <BluesGuide />
       {key && reason && <p className="hb-reason">{surpriseText(reason, key, t)}</p>}
     </div>
   );

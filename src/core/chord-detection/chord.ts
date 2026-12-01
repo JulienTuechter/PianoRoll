@@ -62,6 +62,15 @@ const TYPES: Record<string, TypeInfo> = {
   'suspended fourth seventh': { quality: 'dom7', suffix: '7sus4', weight: 62 },
 };
 
+/**
+ * Typen ohne Namen in tonal, nur für das Live-Spiel (nicht für die Analyse von Stücken, dort würden Melodietöne
+ * zu Nonen). Schlüssel: tonal-Alias. Nur in Grundstellung.
+ */
+const LIVE_TYPES: Record<string, TypeInfo & { typeName: string }> = {
+  Madd9: { quality: 'maj', suffix: 'add9', weight: 60, typeName: 'added ninth' },
+  '13no5': { quality: 'dom7', suffix: '13', weight: 60, typeName: 'dominant thirteenth' },
+};
+
 const DEFAULT_WEIGHT = 30;
 const ROOT_POSITION_BONUS = 20;
 
@@ -77,6 +86,7 @@ export function detectChordFromPcs(
   pcs: readonly number[],
   bassPc: number,
   spell: (pc: number) => string,
+  live = false,
 ): DetectedChord | null {
   const unique = [...new Set(pcs.map(pc))];
   if (unique.length < 3) return null;
@@ -88,10 +98,11 @@ export function detectChordFromPcs(
   for (const name of candidates) {
     const c = Chord.get(name);
     if (c.empty || !c.tonic) continue;
-    const info = TYPES[c.type];
     const rootPc = Note.chroma(c.tonic);
+    const extra = live && rootPc === pc(bassPc) ? LIVE_TYPES[c.aliases[0] ?? ''] : undefined;
+    const info = TYPES[c.type] ?? extra;
     if (rootPc === undefined || Number.isNaN(rootPc)) continue;
-    const chordPcs = Chord.getChord(c.type, c.tonic).notes.map((n) => Note.chroma(n) ?? 0);
+    const chordPcs = (extra ? c : Chord.getChord(c.type, c.tonic)).notes.map((n) => Note.chroma(n) ?? 0);
     const inversion = chordPcs.indexOf(pc(bassPc));
     const root = spell(rootPc);
     const bass = spell(bassPc);
@@ -103,7 +114,7 @@ export function detectChordFromPcs(
       bass,
       bassPc: pc(bassPc),
       quality: info?.quality ?? 'other',
-      typeName: c.type,
+      typeName: extra?.typeName ?? c.type,
       inversion,
       pcs: chordPcs,
       suffix,
@@ -142,7 +153,7 @@ export function respell(c: DetectedChord, spell: (pc: number) => string): Detect
 
 /** Gehört der Akkordtyp zu den gebräuchlichen (bekannten) Typen? */
 export function isCommonChord(c: DetectedChord): boolean {
-  return c.typeName in TYPES;
+  return c.typeName in TYPES || Object.values(LIVE_TYPES).some((t) => t.typeName === c.typeName);
 }
 
 /**
@@ -154,7 +165,7 @@ export function detectChord(midis: Iterable<number>, spell: (pc: number) => stri
   const list = [...midis];
   if (list.length < 3) return null;
   const bass = Math.min(...list);
-  const full = detectChordFromPcs(list, bass, spell);
+  const full = detectChordFromPcs(list, bass, spell, true);
   if (full && isCommonChord(full)) return full;
 
   const pcs = [...new Set(list.map(pc))];
