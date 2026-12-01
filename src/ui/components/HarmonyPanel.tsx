@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { segmentIndexAt, type ChordSegment } from '../../core/chord-detection/song-chords';
 import { alternativesFor, romanFor, voiceChord } from '../../core/harmony-suggestions/harmony';
 import { allKeys, sameKey, type MusicalKey } from '../../core/key-detection/key';
-import { chordDescription, keyName } from '../../i18n/music';
-import { showGhost, togglePin } from '../harmony-service';
+import { chordDescription, keyName, surpriseText } from '../../i18n/music';
+import { showGhost, surprise, togglePin } from '../harmony-service';
 import { useT } from '../i18n';
+import { SuggestionSettings } from './SuggestionSettings';
 import { transport } from '../runtime';
 import { useApp } from '../store/app-store';
 import { useHarmony, type SuggestionChip } from '../store/harmony-store';
@@ -12,6 +13,12 @@ import { useSettings } from '../store/settings';
 
 function keyValue(k: MusicalKey | null): string {
   return k ? `${k.tonicPc}-${k.mode}` : 'auto';
+}
+
+/** Kennung eines Vorschlags; der Überraschungsakkord hat eine eigene (siehe harmony-service). */
+// eslint-disable-next-line react-refresh/only-export-components
+export function chipId(prefix: string, c: SuggestionChip): string {
+  return c.reason ? 'surprise' : `${prefix}-${c.numeral}`;
 }
 
 export function Chip({ chip, id }: { chip: SuggestionChip; id: string }) {
@@ -71,6 +78,7 @@ function FreePlay({ onStage }: { onStage: boolean }) {
   const t = useT();
   const { chord, chordSounding, chordNumeral, key, keySource, keyConfidence, suggestions } = useHarmony();
   const s = useSettings();
+  const reason = suggestions.find((c) => c.reason)?.reason;
 
   return (
     <div className="harmony-free">
@@ -132,6 +140,8 @@ function FreePlay({ onStage }: { onStage: boolean }) {
         </select>
       </label>
 
+      <SuggestionSettings />
+
       {!onStage && suggestions.length > 0 && (
         <>
           <div className="chips-head">{chord ? t.harmony.nextAfter(chord.symbol) : t.harmony.nextInKey}</div>
@@ -140,9 +150,13 @@ function FreePlay({ onStage }: { onStage: boolean }) {
             onMouseLeave={() => useHarmony.getState().pinned === null && showGhost(null)}
           >
             {suggestions.map((c) => (
-              <Chip key={`free-${c.numeral}`} chip={c} id={`free-${c.numeral}`} />
+              <Chip key={chipId('free', c)} chip={c} id={chipId('free', c)} />
             ))}
           </div>
+          <button className="btn small surprise" onClick={surprise} title={t.harmony.surpriseTitle}>
+            {t.harmony.surprise}
+          </button>
+          {key && reason && <p className="help">{surpriseText(reason, key, t)}</p>}
         </>
       )}
     </div>

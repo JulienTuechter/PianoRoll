@@ -1,6 +1,7 @@
 import { Note } from 'tonal';
 import type { ChordQuality, DetectedChord } from '../chord-detection/chord';
 import { keyTonicName, pc, type MusicalKey } from '../key-detection/key';
+import { drawChords, type Rng, type SuggestionMemory } from './variation';
 
 /** Harmonische Grundklasse für die Stufenzuordnung */
 export type ChordClass = 'maj' | 'min' | 'dim' | 'aug' | 'dom7' | 'hdim7' | 'dim7';
@@ -172,6 +173,16 @@ export function chordFromScale(sc: ScaleChord, key: MusicalKey): Omit<ChordSugge
   };
 }
 
+export interface SuggestOptions {
+  /** 0 = immer die wahrscheinlichsten (Standard) bis 1 = überraschend */
+  variety?: number;
+  rng?: Rng;
+  memory?: SuggestionMemory | undefined;
+}
+
+/** Abwechslung 1 mischt jede Stufe der Tonart, die nicht in der Übergangszeile steht, mit diesem Anteil bei. */
+const FLOOR_SHARE = 0.05;
+
 /**
  * Die wahrscheinlichsten Folgeakkorde nach dem aktuellen Akkord (Übergangstabelle der Tonart).
  * Ohne erkannten oder bei leiterfremdem Akkord: typische Akkorde der Tonart.
@@ -180,7 +191,9 @@ export function suggestNext(
   current: Pick<DetectedChord, 'rootPc' | 'quality'> | null,
   key: MusicalKey,
   count = 6,
+  opts: SuggestOptions = {},
 ): ChordSuggestion[] {
+  const variety = opts.variety ?? 0;
   const transitions = key.mode === 'major' ? MAJOR_TRANSITIONS : MINOR_TRANSITIONS;
   const from = current ? romanFor(current, key) : null;
   const row = (from && transitions[from.numeral]) ?? transitions.start ?? {};
@@ -193,20 +206,21 @@ export function suggestNext(
       if (!(numeral in merged)) merged[numeral] = (w / 100) * rowTotal * 0.15;
     }
   }
+  if (variety > 0) {
+    const sum = Object.values(merged).reduce((a, b) => a + b, 0) || 1;
+    for (const sc of table) merged[sc.numeral] ??= sum * FLOOR_SHARE * variety;
+  }
   const entries = Object.entries(merged).filter(([numeral]) => numeral !== from?.numeral);
   const total = entries.reduce((s, [, w]) => s + w, 0);
-  return (
-    entries
-      .map(([numeral, w]) => {
-        const sc = table.find((c) => c.numeral === numeral);
-        return sc ? { ...chordFromScale(sc, key), probability: total > 0 ? w / total : 0 } : null;
-      })
-      .filter((x): x is ChordSuggestion => x !== null)
-      // gleicher Grundton wie der aktuelle Akkord (z. B. G nach G7) ist kein sinnvoller „nächster“ Akkord
-      .filter((x) => !current || x.rootPc !== pc(current.rootPc))
-      .sort((a, b) => b.probability - a.probability)
-      .slice(0, count)
-  );
+  const pool = entries
+    .map(([numeral, w]) => {
+      const sc = table.find((c) => c.numeral === numeral);
+      return sc ? { ...chordFromScale(sc, key), probability: total > 0 ? w / total : 0 } : null;
+    })
+    .filter((x): x is ChordSuggestion => x !== null)
+    // gleicher Grundton wie der aktuelle Akkord (z. B. G nach G7) ist kein sinnvoller „nächster“ Akkord
+    .filter((x) => !current || x.rootPc !== pc(current.rootPc));
+  return drawChords(pool, count, { variety, rng: opts.rng ?? Math.random, memory: opts.memory });
 }
 
 /** Tonhöhenklassen der Tonleiter (Dur bzw. harmonisch Moll) */

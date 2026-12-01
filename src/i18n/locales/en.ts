@@ -140,6 +140,15 @@ export const en: Messages = {
     tipInstead: (symbol) => `Tip: instead of ${symbol}, this would also fit`,
     tipFits: 'Tip: this would fit here',
     alternatives: (symbol) => `Alternatives to ${symbol}`,
+    variety: (p) => `Variety: ${p}`,
+    varietyHelp: 'Left: predictable (always the most likely chords). Right: surprising.',
+    surprise: 'Surprise me',
+    surpriseTitle: 'Suggest a chord from outside the scale',
+    reasonBorrowed: (key) => `Borrowed chord, taken from ${key}.`,
+    reasonNeapolitan:
+      'Neapolitan: a major chord on the lowered second degree, likes to lead to the dominant.',
+    reasonSecondary: (target) =>
+      `Secondary dominant: the dominant seventh of ${target}, which is where it resolves.`,
     switchFree: 'Free-play suggestions',
     switchSong: 'Chords in the piece',
     switchGhost: 'Show the most likely next chord on the keyboard',
@@ -345,6 +354,7 @@ export const en: Messages = {
     colorsContrast: 'Yellow/purple (high contrast)',
     colorsWarn:
       'Both colours are similarly bright and hard to tell apart for colour-blind players. Pick one lighter and one darker colour.',
+    suggestions: 'Free-play suggestions',
     songs: 'Pieces',
     defaultSplit: (note) => `Default split point for new pieces: ${note}`,
     splitHelp: 'Applies to tracks set to “Split”. You can adjust it per piece in the side panel.',

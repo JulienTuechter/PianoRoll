@@ -67,6 +67,8 @@ export interface Settings {
   harmonyAudition: boolean;
   /** Wahrscheinlichsten Folgeakkord im Freispiel automatisch auf der Klaviatur zeigen */
   harmonyAutoGhost: boolean;
+  /** Abwechslung der Vorschläge: 0 = vorhersehbar, 1 = überraschend */
+  harmonyVariety: number;
   view: StageView;
   // Notenschrift: Zeichen über und unter dem System
   notationChords: boolean;
@@ -143,6 +145,7 @@ export const defaultSettings: Settings = {
   harmonyKey: null,
   harmonyAudition: true,
   harmonyAutoGhost: true,
+  harmonyVariety: 0.4,
   view: 'split',
   notationChords: true,
   notationPedal: true,
@@ -196,6 +199,17 @@ const idbStorage: StateStorage = {
   },
 };
 
+/** Gespeicherte Einstellungen älterer Versionen (auch aus Sicherungen) auf den aktuellen Stand bringen. */
+export function migrateSettings(persisted: unknown): Settings {
+  const merged = { ...defaultSettings, ...(persisted as Partial<Settings>) };
+  // v10: Schalter „strict“ entfernt, falsche Noten zählen immer als Fehler
+  delete (merged as { strict?: boolean }).strict;
+  // v11: Abwechslung
+  const v = merged.harmonyVariety;
+  merged.harmonyVariety = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : defaultSettings.harmonyVariety;
+  return merged;
+}
+
 export const useSettings = create<SettingsStore>()(
   persist(
     (set) => ({
@@ -204,15 +218,10 @@ export const useSettings = create<SettingsStore>()(
     }),
     {
       name: 'pianist-settings',
-      version: 10,
+      version: 11,
       storage: createJSONStorage(() => idbStorage),
       // Neue Felder bekommen Standardwerte; unbekannte alte Felder werden ignoriert
-      migrate: (persisted) => {
-        // v10: Schalter „strict“ entfernt, falsche Noten zählen immer als Fehler
-        const merged = { ...defaultSettings, ...(persisted as Partial<Settings>) };
-        delete (merged as { strict?: boolean }).strict;
-        return merged;
-      },
+      migrate: migrateSettings,
       partialize: ({ update: _update, ...rest }) => rest,
     },
   ),

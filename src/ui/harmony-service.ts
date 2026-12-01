@@ -2,7 +2,7 @@
  * Harmony Assist: verbindet Input, Tonart-Tracker, Akkorderkennung und Vorschläge mit der UI.
  * Ghost-Notes und Skalentöne liegen in `harmonyLive`, damit die Klaviatur sie pro Frame lesen kann.
  */
-import { detectChord, respell } from '../core/chord-detection/chord';
+import { detectChord, respell, type DetectedChord } from '../core/chord-detection/chord';
 import { analyzeSongChords, harmonicWindows, songHistogram } from '../core/chord-detection/song-chords';
 import {
   romanFor,
@@ -12,6 +12,8 @@ import {
   type ChordSuggestion,
   type Voicing,
 } from '../core/harmony-suggestions/harmony';
+import { surpriseChord } from '../core/harmony-suggestions/surprise';
+import { SuggestionMemory } from '../core/harmony-suggestions/variation';
 import { parseKey, sameKey, speller, type MusicalKey } from '../core/key-detection/key';
 import { estimateKey, KeyTracker } from '../core/key-detection/krumhansl';
 import { NoteTrail } from '../core/free-play/note-trail';
@@ -53,6 +55,48 @@ function toChips(list: ChordSuggestion[]): SuggestionChip[] {
   });
 }
 
+/** Gedächtnis der letzten Würfe: was gespielt und vorgeschlagen wurde */
+const memory = new SuggestionMemory(12);
+/** Aktueller Wurf. Neu gewürfelt wird nur bei einem neu gespielten Akkord oder geänderten Vorgaben. */
+let roll: { sig: string; chips: SuggestionChip[] } = { sig: '', chips: [] };
+const NO_CHIPS: SuggestionChip[] = [];
+let rollMs = -Infinity;
+/** Nacheinander gegriffene Töne (C → Cmaj7) innerhalb dieser Zeit sind ein Akkord, also ein Wurf */
+const SAME_CHORD_MS = 250;
+
+/** Vorschläge zum Akkord: bei neuem Akkord oder geänderten Vorgaben würfeln, sonst die vorhandenen. */
+function suggestionsFor(chord: DetectedChord | null, key: MusicalKey, newChord: boolean): SuggestionChip[] {
+  const { harmonyVariety } = useSettings.getState();
+  const sig = [key.tonicPc, key.mode, harmonyVariety].join('|');
+  if (!newChord && sig === roll.sig) return roll.chips;
+  const now = performance.now();
+  // Geänderte Vorgaben oder ein noch wachsender Akkord ersetzen den letzten Wurf
+  if (!newChord || now - rollMs < SAME_CHORD_MS) memory.pop();
+  const list = suggestNext(chord, key, 6, { variety: harmonyVariety, memory });
+  const numeral = chord ? romanFor(chord, key)?.numeral : undefined;
+  memory.push(chord && numeral ? { numeral, rootPc: chord.rootPc } : null, list);
+  roll = { sig, chips: toChips(list) };
+  if (newChord) rollMs = now;
+  return roll.chips;
+}
+
+/** „Überrasche mich“: hängt einen leiterfremden Akkord an die Vorschläge an und zeigt ihn. */
+export function surprise(): void {
+  const { key, chord } = useHarmony.getState();
+  if (!key) return;
+  const base = roll.chips.filter((c) => !c.reason);
+  const prev = roll.chips.find((c) => c.reason);
+  const pick = surpriseChord(chord, key, {
+    memory,
+    exclude: [...base.map((c) => c.symbol), ...(prev ? [prev.symbol] : [])],
+  });
+  if (!pick) return;
+  const chip = { ...toChips([pick])[0]!, reason: pick.reason };
+  roll = { ...roll, chips: [...base, chip] };
+  useHarmony.getState().set({ suggestions: roll.chips, pinned: null });
+  togglePin(chip, 'surprise');
+}
+
 /**
  * Akkord, Stufe und Vorschläge neu berechnen.
  * Ein neuer Akkord wird nur nach einem Anschlag übernommen – beim Loslassen werden die Tasten nacheinander frei,
@@ -65,9 +109,11 @@ function recompute(afterNoteOn = false): void {
   const now = detectChord(sounding, spell);
   const h = useHarmony.getState();
   let chord = h.chord;
+  let newChord = false;
   if (now && (afterNoteOn || !chord)) {
     if (afterNoteOn && (now.symbol !== h.chord?.symbol || !h.chordSounding))
       freeTrail.mark(now.symbol, performance.now());
+    newChord = now.symbol !== h.chord?.symbol || !h.chordSounding;
     chord = now;
     const bass = Math.min(...sounding);
     lastUpper = sounding.filter((m) => m !== bass && m >= 55).sort((a, b) => a - b);
@@ -76,15 +122,15 @@ function recompute(afterNoteOn = false): void {
     chord = respell(chord, spell);
   }
   const numeral = chord && key ? (romanFor(chord, key)?.numeral ?? null) : null;
-  const suggestions = key ? toChips(suggestNext(chord, key)) : [];
+  const suggestions = key ? suggestionsFor(chord, key, newChord) : NO_CHIPS;
 
   const isSounding = now !== null && now.symbol === chord?.symbol;
   const chordChanged = chord?.symbol !== h.chord?.symbol || isSounding !== h.chordSounding;
   const keyChanged =
     !sameKey(key, h.key) || source !== h.keySource || Math.abs(confidence - h.keyConfidence) > 0.05;
-  const sugChanged =
-    suggestions.map((x) => x.symbol + x.upper.join()).join() !==
-    h.suggestions.map((x) => x.symbol + x.upper.join()).join();
+  const sugChanged = suggestions !== h.suggestions;
+  // Neuer Akkord: ein angepinnter Vorschlag des vorigen Wurfs gilt nicht mehr
+  if (newChord && h.pinned && /^(bar-|free-|surprise)/.test(h.pinned)) togglePin(null, null);
   if (chordChanged || keyChanged || sugChanged || numeral !== h.chordNumeral) {
     useHarmony.getState().set({
       chord,
@@ -193,6 +239,7 @@ export function startHarmony(): () => void {
       s.harmonyKey !== prev.harmonyKey ||
       s.harmonyScaleTones !== prev.harmonyScaleTones ||
       s.harmonyAutoGhost !== prev.harmonyAutoGhost ||
+      s.harmonyVariety !== prev.harmonyVariety ||
       s.harmonyFree !== prev.harmonyFree
     ) {
       schedule();
@@ -222,5 +269,6 @@ export function startHarmony(): () => void {
 export function resetKeyTracker(): void {
   tracker.reset();
   estimated = null;
+  memory.clear();
   recompute();
 }

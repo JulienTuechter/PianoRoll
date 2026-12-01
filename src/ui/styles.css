@@ -821,6 +821,20 @@ input[type='range']:disabled {
   flex-wrap: nowrap;
   overflow-x: auto;
 }
+.harmony-bar .btn,
+.harmony-bar button.chord-numeral {
+  pointer-events: auto;
+}
+.hb-surprise {
+  flex: none;
+}
+.hb-reason {
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+}
+.harmony-free .surprise {
+  margin-top: var(--space-xs);
+}
 .harmony-bar .chip-symbol {
   font-size: var(--text-lg);
 }

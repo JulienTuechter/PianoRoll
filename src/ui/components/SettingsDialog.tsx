@@ -9,6 +9,7 @@ import { prefersReducedMotion } from '../scene/scene-model';
 import { LATENCY_MAX_MS } from '../../core/latency/calibration';
 import { BackupPanel } from './BackupPanel';
 import { LatencyCalibration } from './LatencyCalibration';
+import { SuggestionSettings } from './SuggestionSettings';
 import { MidiStatusPanel } from './MidiStatus';
 
 /** Sprachnamen immer in der eigenen Sprache */
@@ -306,6 +307,11 @@ export function SettingsDialog() {
         {Math.abs(luminance(s.rightColor) - luminance(s.leftColor)) < 0.12 && (
           <p className="help warn-text">{t.settings.colorsWarn}</p>
         )}
+      </fieldset>
+
+      <fieldset>
+        <legend>{t.settings.suggestions}</legend>
+        <SuggestionSettings />
       </fieldset>
 
       <fieldset>

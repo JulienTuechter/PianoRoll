@@ -1,15 +1,16 @@
-import { chordDescription, keyName } from '../../i18n/music';
-import { showGhost } from '../harmony-service';
+import { chordDescription, keyName, surpriseText } from '../../i18n/music';
+import { showGhost, surprise } from '../harmony-service';
 import { useT } from '../i18n';
 import { useHarmony } from '../store/harmony-store';
 import { useSettings } from '../store/settings';
-import { Chip } from './HarmonyPanel';
+import { Chip, chipId } from './HarmonyPanel';
 
 /** Harmonie-Leiste oben auf der Bühne (freies Spiel): Akkord groß, darunter Tonart und Folgeakkorde. */
 export function HarmonyBar() {
   const t = useT();
   const enabled = useSettings((s) => s.harmonyFree);
   const { chord, chordSounding, chordNumeral, key, suggestions } = useHarmony();
+  const reason = suggestions.find((c) => c.reason)?.reason;
   if (!enabled) return null;
   return (
     <div className={`harmony-bar${chordSounding ? ' sounding' : ''}`}>
@@ -35,11 +36,15 @@ export function HarmonyBar() {
             onMouseLeave={() => useHarmony.getState().pinned === null && showGhost(null)}
           >
             {suggestions.map((c) => (
-              <Chip key={`bar-${c.numeral}`} chip={c} id={`bar-${c.numeral}`} />
+              <Chip key={chipId('bar', c)} chip={c} id={chipId('bar', c)} />
             ))}
           </div>
+          <button className="btn small hb-surprise" onClick={surprise} title={t.harmony.surpriseTitle}>
+            {t.harmony.surprise}
+          </button>
         </div>
       )}
+      {key && reason && <p className="hb-reason">{surpriseText(reason, key, t)}</p>}
     </div>
   );
 }

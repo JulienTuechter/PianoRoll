@@ -1,5 +1,6 @@
 /** Musikbegriffe in der aktuellen Sprache, berechnet aus den sprachneutralen Kerndaten. */
 import type { DetectedChord } from '../core/chord-detection/chord';
+import type { SurpriseReason } from '../core/harmony-suggestions/surprise';
 import { keyTonicName, type MusicalKey } from '../core/key-detection/key';
 import { t, type Messages } from '.';
 
@@ -26,4 +27,13 @@ export function chordDescription(c: DetectedChord, m: Messages = t()): string {
         ? m.music.rootPosition
         : m.music.inversion(c.inversion);
   return capitalize(`${quality}, ${inv}`);
+}
+
+/** Erklärung zu „Überrasche mich“; Tauschakkorde kommen aus der gleichnamigen Tonart des anderen Geschlechts. */
+export function surpriseText(r: SurpriseReason, key: MusicalKey, m: Messages = t()): string {
+  if (r.kind === 'secondary') return m.harmony.reasonSecondary(r.target);
+  if (r.kind === 'neapolitan') return m.harmony.reasonNeapolitan;
+  return m.harmony.reasonBorrowed(
+    keyName({ tonicPc: key.tonicPc, mode: key.mode === 'major' ? 'minor' : 'major' }, m),
+  );
 }

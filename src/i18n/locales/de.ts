@@ -143,6 +143,14 @@ export const de = {
     tipInstead: (symbol: string) => `Tipp: Statt ${symbol} würde hier auch passen`,
     tipFits: 'Tipp: Hier würde passen',
     alternatives: (symbol: string) => `Alternativen zu ${symbol}`,
+    variety: (p: string) => `Abwechslung: ${p}`,
+    varietyHelp: 'Links vorhersehbar (immer die wahrscheinlichsten Akkorde), rechts überraschend.',
+    surprise: 'Überrasche mich',
+    surpriseTitle: 'Einen Akkord außerhalb der Leiter vorschlagen',
+    reasonBorrowed: (key: string) => `Tauschakkord, ausgeliehen aus ${key}.`,
+    reasonNeapolitan: 'Neapolitaner: Dur-Akkord auf der tiefen zweiten Stufe, führt gern zur Dominante.',
+    reasonSecondary: (target: string) =>
+      `Zwischendominante: Dominantseptakkord zu ${target}, löst sich dorthin auf.`,
     switchFree: 'Freispiel-Vorschläge',
     switchSong: 'Akkorde im Stück',
     switchGhost: 'Wahrscheinlichsten Folgeakkord auf der Klaviatur zeigen',
@@ -349,6 +357,7 @@ export const de = {
     colorsContrast: 'Gelb/Lila (hoher Kontrast)',
     colorsWarn:
       'Beide Farben sind ähnlich hell und für Farbenblinde schwer zu unterscheiden. Wähle eine hellere und eine dunklere Farbe.',
+    suggestions: 'Vorschläge im freien Spiel',
     songs: 'Stücke',
     defaultSplit: (note: string) => `Standard-Split-Punkt für neue Stücke: ${note}`,
     splitHelp:

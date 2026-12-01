@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { ChordSegment } from '../../core/chord-detection/song-chords';
 import type { DetectedChord } from '../../core/chord-detection/chord';
 import type { ChordSuggestion } from '../../core/harmony-suggestions/harmony';
+import type { SurpriseReason } from '../../core/harmony-suggestions/surprise';
 import type { MusicalKey } from '../../core/key-detection/key';
 
 export type KeySource = 'manual' | 'auto' | 'song' | 'none';
@@ -9,6 +10,8 @@ export type KeySource = 'manual' | 'auto' | 'song' | 'none';
 export interface SuggestionChip extends ChordSuggestion {
   bass: number;
   upper: number[];
+  /** Nur bei „Überrasche mich“: warum dieser leiterfremde Akkord passt */
+  reason?: SurpriseReason;
 }
 
 interface HarmonyState {
