@@ -15,6 +15,7 @@ export type ChordQuality =
   | 'sus2'
   | 'maj6'
   | 'min6'
+  | 'power'
   | 'other';
 
 export interface DetectedChord {
@@ -33,6 +34,8 @@ export interface DetectedChord {
   pcs: number[];
   /** Symbol-Suffix ohne Grundton/Bass, z. B. "m7" */
   suffix: string;
+  /** Nur zwei Töne gespielt: Powerchord, Leittöne (Terz und Septime) oder der erwartete reduzierte Akkord */
+  dyad?: { shape: 'power' | 'guide' | 'expected'; assumed: boolean };
 }
 
 interface TypeInfo {
@@ -156,14 +159,115 @@ export function isCommonChord(c: DetectedChord): boolean {
   return c.typeName in TYPES || Object.values(LIVE_TYPES).some((t) => t.typeName === c.typeName);
 }
 
+/** Reduzierter Akkord, der gerade vorgeschlagen wird (zwei Töne, der Grundton darf fehlen) */
+export interface ExpectedDyad {
+  rootPc: number;
+  quality: ChordQuality;
+  suffix: string;
+  typeName: string;
+  pcs: readonly number[];
+  low: number;
+  high: number;
+}
+
+/** Was über zwei Töne hinaus bekannt ist und eine Deutung eindeutig machen kann */
+export interface DyadContext {
+  /** Grundtöne, auf denen in Tonart und Stil ein Dominantseptakkord zu Hause ist (entscheidet den Tritonus) */
+  dominantRoots?: readonly number[];
+  /** Gerade vorgeschlagene reduzierte Akkorde */
+  expected?: readonly ExpectedDyad[];
+}
+
+/**
+ * Zwei Tonhöhenklassen, nur wenn die Deutung eindeutig ist:
+ * 1. genau die zwei Töne eines vorgeschlagenen reduzierten Akkords (als Annahme markiert),
+ * 2. Quinte über dem Basston = Powerchord,
+ * 3. Tritonus = Terz und Septime der einen Dominante, die in der Tonart liegt.
+ * Reine Terzen, Sexten, Quarten und Sekunden bleiben unbenannt.
+ */
+export function detectDyad(
+  midis: readonly number[],
+  spell: (pc: number) => string,
+  ctx: DyadContext = {},
+): DetectedChord | null {
+  const low = pc(Math.min(...midis));
+  const others = [...new Set(midis.map(pc))].filter((p) => p !== low);
+  const high = others[0];
+  if (others.length !== 1 || high === undefined) return null;
+  const make = (
+    rootPc: number,
+    c: Pick<DetectedChord, 'quality' | 'suffix' | 'typeName' | 'dyad'>,
+    pcs: readonly number[],
+  ): DetectedChord => {
+    const root = spell(rootPc);
+    // Ohne Grundton im Bass wäre „G7/B“ irreführend: reduzierte Akkorde heißen immer nach dem Grundton
+    return {
+      ...c,
+      symbol: root + c.suffix,
+      root,
+      rootPc,
+      bass: root,
+      bassPc: rootPc,
+      inversion: 0,
+      pcs: [...pcs],
+    };
+  };
+
+  const matches = (ctx.expected ?? []).filter((e) => pc(e.low) === low && pc(e.high) === high);
+  const names = new Set(matches.map((e) => `${e.rootPc}${e.suffix}`));
+  const hit = matches[0];
+  if (hit && names.size === 1)
+    return make(
+      hit.rootPc,
+      {
+        quality: hit.quality,
+        suffix: hit.suffix,
+        typeName: hit.typeName,
+        dyad: { shape: 'expected', assumed: true },
+      },
+      hit.pcs,
+    );
+
+  const interval = pc(high - low);
+  if (interval === 7)
+    return make(
+      low,
+      { quality: 'power', suffix: '5', typeName: 'fifth', dyad: { shape: 'power', assumed: false } },
+      [low, high],
+    );
+  if (interval === 6) {
+    // Terz und Septime von (tief − 4) oder, als Tritonus-Vertreter, von (hoch − 4)
+    const roots = [pc(low - 4), pc(high - 4)].filter((r) => ctx.dominantRoots?.includes(r));
+    const root = roots[0];
+    if (roots.length === 1 && root !== undefined)
+      return make(
+        root,
+        {
+          quality: 'dom7',
+          suffix: '7',
+          typeName: 'dominant seventh',
+          dyad: { shape: 'guide', assumed: false },
+        },
+        [0, 4, 7, 10].map((i) => pc(root + i)),
+      );
+  }
+  return null;
+}
+
 /**
  * Akkord aus gerade klingenden MIDI-Noten (tiefste Note = Bass).
  * Ergibt die volle Tonmenge nur einen exotischen Typ (z. B. bei Clustern), wird die gebräuchlichste Teilmenge
  * gesucht, die möglichst viele Töne abdeckt – „C“ mit Zusatztönen statt „Em♭6♭9/C“.
+ * Zwei Tonhöhenklassen gehen an detectDyad (mit `dyads: null` abgeschaltet).
  */
-export function detectChord(midis: Iterable<number>, spell: (pc: number) => string): DetectedChord | null {
+export function detectChord(
+  midis: Iterable<number>,
+  spell: (pc: number) => string,
+  dyads: DyadContext | null = {},
+): DetectedChord | null {
   const list = [...midis];
-  if (list.length < 3) return null;
+  if (list.length < 2) return null;
+  if (new Set(list.map(pc)).size === 2) return dyads ? detectDyad(list, spell, dyads) : null;
   const bass = Math.min(...list);
   const full = detectChordFromPcs(list, bass, spell, true);
   if (full && isCommonChord(full)) return full;
@@ -204,6 +308,7 @@ export function describeChord(c: DetectedChord): string {
     sus2: 'Sekundvorhalt (sus2)',
     maj6: 'Dur mit Sexte',
     min6: 'Moll mit Sexte',
+    power: 'Powerchord',
     other: c.typeName || 'Akkord',
   };
   const inv =

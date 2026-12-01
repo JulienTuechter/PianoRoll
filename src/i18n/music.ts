@@ -20,6 +20,10 @@ export function keySignatureName(tonic: string, minor: boolean, m: Messages = t(
 /** „Moll-Septakkord, 2. Umkehrung“ / „Minor seventh, 2nd inversion“ */
 export function chordDescription(c: DetectedChord, m: Messages = t()): string {
   const quality = c.quality === 'other' && c.typeName ? c.typeName : m.music.quality[c.quality];
+  if (c.dyad) {
+    const text = c.quality === 'power' ? quality : m.music.twoNotes(quality);
+    return capitalize(c.dyad.assumed ? m.music.assumed(text) : text);
+  }
   const inv =
     c.inversion < 0
       ? m.music.bassNote(c.bass)

@@ -13,10 +13,18 @@ import {
   type ChordSuggestion,
   type Voicing,
 } from '../core/harmony-suggestions/harmony';
-import { advanceBlues, bluesDegree, STYLES, type Style } from '../core/harmony-suggestions/styles';
+import { CLASS_QUALITY, CLASS_SUFFIX } from '../core/harmony-suggestions/degrees';
+import {
+  advanceBlues,
+  bluesDegree,
+  dominantRoots,
+  lightShapeFor,
+  STYLES,
+  type Style,
+} from '../core/harmony-suggestions/styles';
 import { surpriseChord } from '../core/harmony-suggestions/surprise';
 import { SuggestionMemory } from '../core/harmony-suggestions/variation';
-import { parseKey, sameKey, speller, type MusicalKey } from '../core/key-detection/key';
+import { parseKey, pc, sameKey, speller, type MusicalKey } from '../core/key-detection/key';
 import { estimateKey, KeyTracker } from '../core/key-detection/krumhansl';
 import { NoteTrail } from '../core/free-play/note-trail';
 import type { Song } from '../core/note-event-model/types';
@@ -51,9 +59,12 @@ function effectiveKey(): { key: MusicalKey | null; source: KeySource; confidence
 }
 
 function toChips(list: ChordSuggestion[]): SuggestionChip[] {
+  const style = currentStyle();
+  const pref = useSettings.getState().harmonyVoicing;
   return list.map((c) => {
-    const v = voiceChord(c.rootPc, c.pcs, lastUpper);
-    return { ...c, bass: v.bass, upper: v.upper };
+    const light = lightShapeFor(style, c.cls, pref);
+    const v = voiceChord(c.rootPc, c.pcs, lastUpper, { light });
+    return { ...c, bass: v.bass, upper: v.upper, light };
   });
 }
 
@@ -88,10 +99,10 @@ const SAME_CHORD_MS = 250;
 
 /** Vorschläge zum Akkord: bei neuem Akkord oder geänderten Vorgaben würfeln, sonst die vorhandenen. */
 function suggestionsFor(chord: DetectedChord | null, key: MusicalKey, newChord: boolean): SuggestionChip[] {
-  const { harmonyVariety } = useSettings.getState();
+  const { harmonyVariety, harmonyVoicing } = useSettings.getState();
   const style = currentStyle();
   const guide = bluesGuideActive();
-  const sig = [key.tonicPc, key.mode, harmonyVariety, style.id, guide].join('|');
+  const sig = [key.tonicPc, key.mode, harmonyVariety, style.id, guide, harmonyVoicing].join('|');
   if (!newChord && sig === roll.sig) return roll.chips;
   const now = performance.now();
   // Geänderte Vorgaben oder ein noch wachsender Akkord ersetzen den letzten Wurf
@@ -129,6 +140,59 @@ export function surprise(): void {
   togglePin(chip, 'surprise');
 }
 
+/** Zwei Töne gelten als gemeinsam angeschlagen, wenn sie höchstens so weit auseinanderliegen … */
+const DYAD_MS = 90;
+/** … und so lange kein dritter dazukommt (sonst würde jeder Akkord kurz als Quinte erkannt). */
+const noteOnMs = new Map<number, number>();
+let dyadTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** 'struck' = gemeinsam angeschlagen, 'pending' = vielleicht kommt noch ein Ton, 'loose' = nacheinander gespielt */
+function dyadState(sounding: readonly number[]): 'struck' | 'pending' | 'loose' {
+  const times = sounding.map((m) => (hub.pressed.has(m) ? (noteOnMs.get(m) ?? -Infinity) : -Infinity));
+  const last = Math.max(...times);
+  if (last - Math.min(...times) > DYAD_MS || last === -Infinity) return 'loose';
+  const wait = last + DYAD_MS - performance.now();
+  if (wait <= 0) return 'struck';
+  if (dyadTimer !== null) clearTimeout(dyadTimer);
+  dyadTimer = setTimeout(() => {
+    dyadTimer = null;
+    recompute(true);
+  }, wait + 1);
+  return 'pending';
+}
+
+/** Deutung der zuletzt gegriffenen zwei Töne; bleibt bestehen, auch wenn die Vorschläge danach wechseln */
+let lastDyad: { id: string; chord: DetectedChord | null } | null = null;
+
+function dyadFor(
+  sounding: readonly number[],
+  spell: (pc: number) => string,
+  key: MusicalKey | null,
+): DetectedChord | null {
+  const id = [...sounding]
+    .sort((a, b) => a - b)
+    .map((m) => `${m}@${noteOnMs.get(m) ?? 0}`)
+    .join();
+  if (lastDyad?.id === id) return lastDyad.chord && respell(lastDyad.chord, spell);
+  const expected = roll.chips
+    .filter((c) => c.light === 'guide' || c.light === 'root3')
+    .map((c) => ({
+      rootPc: c.rootPc,
+      quality: CLASS_QUALITY[c.cls],
+      suffix: CLASS_SUFFIX[c.cls],
+      typeName: CLASS_QUALITY[c.cls],
+      pcs: c.pcs,
+      low: c.bass,
+      high: c.upper[0] ?? c.bass,
+    }));
+  const chord = detectChord(sounding, spell, {
+    expected,
+    dominantRoots: key ? dominantRoots(currentStyle(), key) : [],
+  });
+  lastDyad = { id, chord };
+  return chord;
+}
+
 /**
  * Akkord, Stufe und Vorschläge neu berechnen.
  * Ein neuer Akkord wird nur nach einem Anschlag übernommen – beim Loslassen werden die Tasten nacheinander frei,
@@ -138,7 +202,10 @@ function recompute(afterNoteOn = false): void {
   const { key, source, confidence } = effectiveKey();
   const spell = speller(key);
   const sounding = [...new Set([...hub.pressed.keys(), ...hub.sustained])];
-  const now = detectChord(sounding, spell);
+  const dyad = new Set(sounding.map(pc)).size === 2 ? dyadState(sounding) : null;
+  const now =
+    dyad === null ? detectChord(sounding, spell) : dyad === 'struck' ? dyadFor(sounding, spell, key) : null;
+  const dyadAmbiguous = dyad === 'struck' && now === null;
   const h = useHarmony.getState();
   let chord = h.chord;
   let newChord = false;
@@ -148,7 +215,8 @@ function recompute(afterNoteOn = false): void {
     newChord = now.symbol !== h.chord?.symbol || !h.chordSounding;
     chord = now;
     const bass = Math.min(...sounding);
-    lastUpper = sounding.filter((m) => m !== bass && m >= 55).sort((a, b) => a - b);
+    // Zwei Töne sind beide „Oberstimme“: auch ein reduziertes Voicing führt die Stimmen weiter
+    lastUpper = sounding.filter((m) => now.dyad || (m !== bass && m >= 55)).sort((a, b) => a - b);
   } else if (chord) {
     // Schreibweise an die (evtl. neue) Tonart anpassen
     chord = respell(chord, spell);
@@ -163,10 +231,17 @@ function recompute(afterNoteOn = false): void {
   const sugChanged = suggestions !== h.suggestions;
   // Neuer Akkord: ein angepinnter Vorschlag des vorigen Wurfs gilt nicht mehr
   if (newChord && h.pinned && /^(bar-|free-|surprise)/.test(h.pinned)) togglePin(null, null);
-  if (chordChanged || keyChanged || sugChanged || numeral !== h.chordNumeral) {
+  if (
+    dyadAmbiguous !== h.dyadAmbiguous ||
+    chordChanged ||
+    keyChanged ||
+    sugChanged ||
+    numeral !== h.chordNumeral
+  ) {
     useHarmony.getState().set({
       chord,
       chordSounding: isSounding,
+      dyadAmbiguous,
       chordNumeral: numeral,
       key,
       keySource: source,
@@ -242,6 +317,7 @@ export function startHarmony(): () => void {
 
   const offInput = hub.subscribe((e) => {
     if (e.type === 'noteon') {
+      noteOnMs.set(e.midi, performance.now());
       tracker.noteOn(e.midi, e.timeMs, e.velocity);
       freeTrail.noteOn(e.midi, performance.now(), e.velocity);
       // Erster Anschlag ohne Stück → Bibliotheks-Startansicht ausblenden
@@ -273,6 +349,7 @@ export function startHarmony(): () => void {
       s.harmonyAutoGhost !== prev.harmonyAutoGhost ||
       s.harmonyStyle !== prev.harmonyStyle ||
       s.harmonyBlues12 !== prev.harmonyBlues12 ||
+      s.harmonyVoicing !== prev.harmonyVoicing ||
       s.harmonyVariety !== prev.harmonyVariety ||
       s.harmonyFree !== prev.harmonyFree
     ) {
@@ -293,6 +370,7 @@ export function startHarmony(): () => void {
 
   return () => {
     offInput();
+    if (dyadTimer !== null) clearTimeout(dyadTimer);
     clearInterval(keyTimer);
     offSettings();
     offSong();

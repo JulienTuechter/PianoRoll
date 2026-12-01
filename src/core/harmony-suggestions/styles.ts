@@ -367,3 +367,43 @@ export function advanceBlues(bar: number, playedRootPc: number, key: MusicalKey)
   const expected = pc(key.tonicPc + bluesDegree(bar, key.mode).semitones);
   return expected === pc(playedRootPc) ? pc(bar + 1) : bar;
 }
+
+export const VOICING_PREFS = ['auto', 'full', 'light'] as const;
+export type VoicingPref = (typeof VOICING_PREFS)[number];
+
+/** Zwei Töne je Klasse, wenn „Reduziert“ eingestellt ist und der Stil nichts anderes vorgibt */
+const DEFAULT_LIGHT: Record<ChordClass, LightShape> = {
+  maj: 'root3',
+  min: 'root3',
+  dim: 'root3',
+  aug: 'root3',
+  add9: 'root3',
+  dom7: 'guide',
+  hdim7: 'guide',
+  dim7: 'guide',
+  maj7: 'guide',
+  min7: 'guide',
+  maj9: 'guide',
+  min9: 'guide',
+  dom9: 'guide',
+  dom13: 'guide',
+  sus2: 'root5',
+  sus4: 'root5',
+  power: 'root5',
+};
+
+/** Reduziertes Voicing für einen Akkord des Stils, oder null für das volle. */
+export function lightShapeFor(style: Style, cls: ChordClass, pref: VoicingPref): LightShape | null {
+  if (pref === 'full') return null;
+  return style.light[cls] ?? (pref === 'light' ? DEFAULT_LIGHT[cls] : null);
+}
+
+/**
+ * Grundtöne, auf denen im Stil ein Dominantseptakkord zu Hause ist (V7, im Blues auch I7 und IV7).
+ * Zwischendominanten und Tritonus-Vertreter zählen nicht, sonst wäre jeder Tritonus mehrdeutig.
+ */
+export function dominantRoots(style: Style, key: MusicalKey): number[] {
+  const own = style.degrees[key.mode].filter((d) => d.cls === 'dom7' && !d.target);
+  const candidates = own.map((d) => pc(key.tonicPc + d.semitones));
+  return [...new Set([pc(key.tonicPc + 7), ...candidates])];
+}

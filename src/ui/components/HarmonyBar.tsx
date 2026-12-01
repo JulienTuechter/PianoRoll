@@ -10,14 +10,17 @@ import { Chip, chipId } from './HarmonyPanel';
 export function HarmonyBar() {
   const t = useT();
   const enabled = useSettings((s) => s.harmonyFree);
-  const { chord, chordSounding, chordNumeral, key, suggestions } = useHarmony();
+  const { chord, chordSounding, chordNumeral, dyadAmbiguous, key, suggestions } = useHarmony();
   const reason = suggestions.find((c) => c.reason)?.reason;
   if (!enabled) return null;
   return (
     <div className={`harmony-bar${chordSounding ? ' sounding' : ''}`}>
       <div className="hb-chord">
         {chord ? (
-          <span className="hb-symbol">{chord.symbol}</span>
+          <span className="hb-symbol">
+            {chord.dyad?.assumed && <span aria-hidden="true">≈ </span>}
+            {chord.symbol}
+          </span>
         ) : (
           <span className="hb-symbol hb-empty" aria-label={t.harmony.noChord} />
         )}
@@ -27,7 +30,8 @@ export function HarmonyBar() {
         {key ? <strong>{keyName(key, t)}</strong> : <span>{t.harmony.keyUnknown}</span>}
         {chord && <span>{chordDescription(chord, t)}</span>}
         {chord && !chordSounding && <span>{t.harmony.lastPlayed}</span>}
-        {!chord && key && <span>{t.harmony.playThree}</span>}
+        {dyadAmbiguous && <span>{t.harmony.dyadAmbiguous}</span>}
+        {!chord && !dyadAmbiguous && key && <span>{t.harmony.playThree}</span>}
       </div>
       {suggestions.length > 0 && (
         <div className="hb-next">

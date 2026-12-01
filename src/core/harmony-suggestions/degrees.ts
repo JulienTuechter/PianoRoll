@@ -78,6 +78,27 @@ export const CLASS_SUFFIX: Record<ChordClass, string> = {
   power: '5',
 };
 
+/** Welche erkannte Qualität einer Klasse entspricht (Umkehrung der Stufensuche) */
+export const CLASS_QUALITY: Record<ChordClass, ChordQuality> = {
+  maj: 'maj',
+  min: 'min',
+  dim: 'dim',
+  aug: 'aug',
+  dom7: 'dom7',
+  hdim7: 'hdim7',
+  dim7: 'dim7',
+  maj7: 'maj7',
+  min7: 'min7',
+  maj9: 'maj7',
+  min9: 'min7',
+  dom9: 'dom7',
+  dom13: 'dom7',
+  sus2: 'sus2',
+  sus4: 'sus4',
+  add9: 'maj',
+  power: 'power',
+};
+
 /** Erkannte Akkordqualität → Klassen für die Stufensuche, die passendste zuerst. */
 const COMPATIBLE: Record<ChordQuality, readonly ChordClass[]> = {
   maj: ['maj', 'add9', 'maj7', 'maj9', 'dom7', 'dom9', 'dom13', 'power', 'sus4', 'sus2'],
@@ -93,6 +114,7 @@ const COMPATIBLE: Record<ChordQuality, readonly ChordClass[]> = {
   hdim7: ['hdim7', 'dim', 'dim7'],
   dim7: ['dim7', 'dim'],
   aug: ['aug', 'maj'],
+  power: ['power', 'maj', 'maj7', 'min', 'min7', 'dom7', 'sus4', 'sus2', 'add9', 'maj9', 'min9', 'dom9'],
   other: [],
 };
 

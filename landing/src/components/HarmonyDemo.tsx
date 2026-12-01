@@ -53,7 +53,7 @@ export function HarmonyDemo() {
   // erst nach ein paar Akkorden der Schätzung trauen, vorher C-Dur
   const key = est && trail.length >= 2 ? est.key : C_MAJOR;
   const spell = speller(key);
-  const chord: DetectedChord | null = useMemo(() => detectChord(held, spell), [held, spell]);
+  const chord: DetectedChord | null = useMemo(() => detectChord(held, spell, null), [held, spell]);
   const roman = chord ? romanFor(chord, key) : null;
   const next = useMemo(() => suggestNext(chord, key, 4), [chord, key]);
   const msgs = messagesFor(lang);

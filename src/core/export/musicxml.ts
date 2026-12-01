@@ -32,6 +32,7 @@ const KIND: Record<ChordQuality, string> = {
   sus2: 'suspended-second',
   maj6: 'major-sixth',
   min6: 'minor-sixth',
+  power: 'power',
   other: 'other',
 };
 

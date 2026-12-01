@@ -10,7 +10,7 @@ import {
   type HarmonicFunction,
   type ScaleChord,
 } from './degrees';
-import type { Style } from './styles';
+import type { LightShape, Style } from './styles';
 import { drawChords, type Rng, type SuggestionMemory } from './variation';
 
 export type { ChordClass, HarmonicFunction, ScaleChord } from './degrees';
@@ -235,20 +235,71 @@ export function scalePcs(key: MusicalKey): number[] {
 }
 
 export interface Voicing {
-  /** Linke Hand */
+  /** Linke Hand (bei zwei Tönen der tiefere) */
   bass: number;
-  /** Rechte Hand */
+  /** Rechte Hand (bei zwei Tönen der höhere) */
   upper: number[];
+}
+
+export interface VoicingOptions {
+  /** Reduziertes Voicing: nur diese zwei Töne. Ohne Angabe: Bass plus ganzer Akkord. */
+  light?: LightShape | null | undefined;
+}
+
+/** Bereich für zwei Töne: hoch genug, um nicht zu mulmen, tief genug für die linke oder rechte Hand */
+export const LIGHT_LOW = 43;
+export const LIGHT_HIGH = 76;
+
+/** Intervalle (über dem Grundton) der zwei tragenden Töne; fehlt einer im Akkord, der nächstbeste Rahmen. */
+function lightSteps(steps: readonly number[], shape: LightShape): [number, number] | null {
+  const pick = (...want: number[]) => want.find((w) => steps.includes(w));
+  const third = pick(4, 3);
+  const fifth = pick(7, 6, 8);
+  const seventh = pick(11, 10, 9);
+  if (shape === 'guide' && third !== undefined && seventh !== undefined) return [third, seventh];
+  if (shape !== 'root5' && third !== undefined) return [0, third];
+  return fifth !== undefined ? [0, fifth] : third !== undefined ? [0, third] : null;
+}
+
+function voiceLight(rootPc: number, [a, b]: [number, number], cost: (notes: number[]) => number): Voicing {
+  // Mit Grundton liegt er unten (eine Quinte bleibt so als Powerchord erkennbar), Leittöne dürfen umkehren
+  const orders = a === 0 ? [[a, b] as const] : [[a, b] as const, [b, a] as const];
+  const candidates: [number, number][] = [];
+  for (const [lo, hi] of orders) {
+    for (let low = pc(rootPc + lo); low <= LIGHT_HIGH; low += 12) {
+      const high = low + pc(hi - lo);
+      if (low >= LIGHT_LOW && high <= LIGHT_HIGH) candidates.push([low, high]);
+    }
+  }
+  candidates.sort((x, y) => cost(x) - cost(y));
+  const [bass, upper] = candidates[0]!;
+  return { bass, upper: [upper] };
 }
 
 /**
  * Spielbare Lage für Ghost-Notes: Grundton als Bass (C2–H2), Akkord eng in der rechten Hand.
+ * Mit `light` nur die zwei tragenden Töne (Powerchord, Leittöne …).
  * Mit Referenz (z. B. vorheriger Akkord) wird die Umkehrung mit der kleinsten Bewegung gewählt.
  */
-export function voiceChord(rootPc: number, pcs: readonly number[], reference?: readonly number[]): Voicing {
+export function voiceChord(
+  rootPc: number,
+  pcs: readonly number[],
+  reference?: readonly number[],
+  opts: VoicingOptions = {},
+): Voicing {
   const bass = 36 + pc(rootPc);
   // Töne vom Grundton aufsteigend, damit auch Nonen und Tredezimen in enger Lage liegen
   const steps = [...new Set(pcs.map((p) => pc(p - rootPc)))].sort((a, b) => a - b);
+  const pair = opts.light ? lightSteps(steps, opts.light) : null;
+  const center = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
+  const ref = reference && reference.length > 0 ? [...reference].sort((a, b) => a - b) : null;
+  const middle = pair ? 57 : 66;
+  const cost = (c: number[]) => {
+    if (!ref) return Math.abs(center(c) - middle);
+    // Summe der Abstände jeder Stimme zum nächsten Ton der Referenz
+    return c.reduce((s, m) => s + Math.min(...ref.map((r) => Math.abs(r - m))), 0);
+  };
+  if (pair) return voiceLight(rootPc, pair, cost);
   // Ab fünf Tönen übernimmt der Bass den Grundton allein
   const unique = (steps.length > 4 ? steps.filter((s) => s !== 0) : steps).map((s) => pc(rootPc + s));
   const candidates: number[][] = [];
@@ -266,13 +317,6 @@ export function voiceChord(rootPc: number, pcs: readonly number[], reference?: r
       if (notes[0]! >= 55 && notes[notes.length - 1]! <= 81) candidates.push(notes);
     }
   }
-  const center = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
-  const ref = reference && reference.length > 0 ? [...reference].sort((a, b) => a - b) : null;
-  const cost = (c: number[]) => {
-    if (!ref) return Math.abs(center(c) - 66);
-    // Summe der Abstände jeder Stimme zum nächsten Ton der Referenz
-    return c.reduce((s, m) => s + Math.min(...ref.map((r) => Math.abs(r - m))), 0);
-  };
   candidates.sort((a, b) => cost(a) - cost(b));
   return { bass, upper: candidates[0] ?? unique.map((p) => 60 + p) };
 }

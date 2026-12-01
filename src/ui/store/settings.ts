@@ -1,7 +1,12 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import type { HandFilter } from '../../core/wait-mode-engine/wait-mode-engine';
-import { isStyleId, type StyleId } from '../../core/harmony-suggestions/styles';
+import {
+  isStyleId,
+  VOICING_PREFS,
+  type StyleId,
+  type VoicingPref,
+} from '../../core/harmony-suggestions/styles';
 import { MIDDLE_C } from '../../core/note-event-model/types';
 import { detectLocale, type LocalePref } from '../../i18n';
 import { libraryRepo } from '../library-repo';
@@ -74,6 +79,8 @@ export interface Settings {
   harmonyStyle: StyleId;
   /** Stil Blues: 12-Takt-Schema als Führung */
   harmonyBlues12: boolean;
+  /** Vorschläge voll oder mit zwei Tönen; „auto“ überlässt es dem Stil */
+  harmonyVoicing: VoicingPref;
   view: StageView;
   // Notenschrift: Zeichen über und unter dem System
   notationChords: boolean;
@@ -153,6 +160,7 @@ export const defaultSettings: Settings = {
   harmonyVariety: 0.4,
   harmonyStyle: 'pop',
   harmonyBlues12: false,
+  harmonyVoicing: 'auto',
   view: 'split',
   notationChords: true,
   notationPedal: true,
@@ -211,10 +219,11 @@ export function migrateSettings(persisted: unknown): Settings {
   const merged = { ...defaultSettings, ...(persisted as Partial<Settings>) };
   // v10: Schalter „strict“ entfernt, falsche Noten zählen immer als Fehler
   delete (merged as { strict?: boolean }).strict;
-  // v11: Abwechslung und Stil
+  // v11: Abwechslung, Stil und Voicing
   const v = merged.harmonyVariety;
   merged.harmonyVariety = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : defaultSettings.harmonyVariety;
   if (!isStyleId(merged.harmonyStyle)) merged.harmonyStyle = defaultSettings.harmonyStyle;
+  if (!VOICING_PREFS.includes(merged.harmonyVoicing)) merged.harmonyVoicing = defaultSettings.harmonyVoicing;
   return merged;
 }
 

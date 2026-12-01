@@ -1,4 +1,4 @@
-import { isStyleId, STYLE_IDS } from '../../core/harmony-suggestions/styles';
+import { isStyleId, STYLE_IDS, VOICING_PREFS } from '../../core/harmony-suggestions/styles';
 import { useT } from '../i18n';
 import { useSettings } from '../store/settings';
 
@@ -8,6 +8,7 @@ export function SuggestionSettings() {
   const variety = useSettings((s) => s.harmonyVariety);
   const style = useSettings((s) => s.harmonyStyle);
   const blues12 = useSettings((s) => s.harmonyBlues12);
+  const voicing = useSettings((s) => s.harmonyVoicing);
   const update = useSettings((s) => s.update);
   return (
     <>
@@ -45,6 +46,22 @@ export function SuggestionSettings() {
           onChange={(e) => update({ harmonyVariety: Number(e.target.value) })}
         />
       </label>
+      <div className="field" title={t.harmony.voicingHelp}>
+        {t.harmony.voicing}
+        <div className="seg" role="group" aria-label={t.harmony.voicing}>
+          {VOICING_PREFS.map((v) => (
+            <button
+              key={v}
+              type="button"
+              className={voicing === v ? 'on' : ''}
+              aria-pressed={voicing === v}
+              onClick={() => update({ harmonyVoicing: v })}
+            >
+              {t.harmony.voicings[v]}
+            </button>
+          ))}
+        </div>
+      </div>
     </>
   );
 }

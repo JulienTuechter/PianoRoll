@@ -77,7 +77,8 @@ function toChip(seg: ChordSegment, key: MusicalKey): SuggestionChip | null {
 /** A) Freispiel */
 function FreePlay({ onStage }: { onStage: boolean }) {
   const t = useT();
-  const { chord, chordSounding, chordNumeral, key, keySource, keyConfidence, suggestions } = useHarmony();
+  const { chord, chordSounding, chordNumeral, dyadAmbiguous, key, keySource, keyConfidence, suggestions } =
+    useHarmony();
   const s = useSettings();
   const reason = suggestions.find((c) => c.reason)?.reason;
 
@@ -86,14 +87,20 @@ function FreePlay({ onStage }: { onStage: boolean }) {
       {/* Ohne Stück steht der Akkord groß auf der Bühne (Harmonie-Leiste) – hier nicht doppelt zeigen */}
       {!onStage && (
         <div className={`chord-now${chordSounding ? ' sounding' : ''}`}>
-          <span className="chord-symbol">{chord ? chord.symbol : '–'}</span>
+          <span className="chord-symbol">
+            {chord ? `${chord.dyad?.assumed ? '≈ ' : ''}${chord.symbol}` : '–'}
+          </span>
           {chord && chordNumeral && <span className="chord-numeral">{chordNumeral}</span>}
         </div>
       )}
       {!onStage && (
         <p className="help chord-desc">
-          {chord ? chordDescription(chord, t) : `${t.harmony.playThree}.`}
-          {chord && !chordSounding && `, ${t.harmony.lastPlayed}`}
+          {dyadAmbiguous
+            ? t.harmony.dyadAmbiguous
+            : chord
+              ? chordDescription(chord, t)
+              : `${t.harmony.playThree}.`}
+          {chord && !chordSounding && !dyadAmbiguous && `, ${t.harmony.lastPlayed}`}
         </p>
       )}
 
