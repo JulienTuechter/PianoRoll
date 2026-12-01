@@ -223,6 +223,16 @@ export const en: Messages = {
     progression: 'Progression',
     semitones: (n) => `${n} ${n === 1 ? 'semitone' : 'semitones'}`,
     notesLabel: 'Notes',
+    practice: 'Practise here',
+    practiceTitle: 'Open free play in this key',
+    ask: (numeral) => `What does ${numeral} mean?`,
+    askAnswer: (numeral, key, symbol, fn) =>
+      `${numeral} in ${key} is ${symbol}, function: ${fn.toLowerCase()}.`,
+    fnMeaning: {
+      tonic: 'The tonic is the home of the key, where the music comes to rest.',
+      subdominant: 'The subdominant leads away from the tonic and often prepares the dominant.',
+      dominant: 'The dominant builds tension that pushes back to the tonic.',
+    },
     circleHints: { relative: 'relative key', dominant: 'dominant', subdominant: 'subdominant' },
     circleHintsShort: { relative: 'R', dominant: 'D', subdominant: 'S' },
     circle: 'Circle of fifths',

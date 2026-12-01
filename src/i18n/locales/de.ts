@@ -230,6 +230,16 @@ export const de = {
     progression: 'Akkordfolge',
     semitones: (n: number) => `${n} ${n === 1 ? 'Halbton' : 'Halbtöne'}`,
     notesLabel: 'Töne',
+    practice: 'Hier üben',
+    practiceTitle: 'Freies Spiel in dieser Tonart öffnen',
+    ask: (numeral: string) => `Was bedeutet ${numeral}?`,
+    askAnswer: (numeral: string, key: string, symbol: string, fn: string) =>
+      `${numeral} in ${key} ist ${symbol}, Funktion: ${fn}.`,
+    fnMeaning: {
+      tonic: 'Die Tonika ist das Zuhause der Tonart, hier kommt die Musik zur Ruhe.',
+      subdominant: 'Die Subdominante führt von der Tonika weg und bereitet oft die Dominante vor.',
+      dominant: 'Die Dominante baut Spannung auf, die zurück zur Tonika drängt.',
+    },
     circleHints: { relative: 'Paralleltonart', dominant: 'Dominante', subdominant: 'Subdominante' },
     circleHintsShort: { relative: 'P', dominant: 'D', subdominant: 'S' },
     circle: 'Quintenzirkel',

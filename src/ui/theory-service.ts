@@ -20,6 +20,12 @@ export function openTheory(): void {
   useApp.getState().set({ theoryOpen: true });
 }
 
+/** „Was bedeutet V7?“: öffnet die passende Lektion zur gezeigten Stufe. */
+export function askNumeral(numeral: string, key: MusicalKey): void {
+  useTheory.getState().set({ asked: { numeral, key }, key, lessonId: null });
+  openTheory();
+}
+
 export function closeTheory(): void {
   useApp.getState().set({ theoryOpen: false });
 }

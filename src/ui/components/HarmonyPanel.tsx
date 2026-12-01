@@ -6,6 +6,7 @@ import { chordDescription, keyName, surpriseText } from '../../i18n/music';
 import { showGhost, surprise, togglePin } from '../harmony-service';
 import { useT } from '../i18n';
 import { BluesGuide } from './BluesGuide';
+import { NumeralLink } from './NumeralLink';
 import { SuggestionSettings } from './SuggestionSettings';
 import { transport } from '../runtime';
 import { useApp } from '../store/app-store';
@@ -90,7 +91,7 @@ function FreePlay({ onStage }: { onStage: boolean }) {
           <span className="chord-symbol">
             {chord ? `${chord.dyad?.assumed ? '≈ ' : ''}${chord.symbol}` : '–'}
           </span>
-          {chord && chordNumeral && <span className="chord-numeral">{chordNumeral}</span>}
+          {chord && chordNumeral && <NumeralLink numeral={chordNumeral} />}
         </div>
       )}
       {!onStage && (

@@ -54,3 +54,12 @@ export function nextLesson(id: string): Lesson | undefined {
   const i = LESSONS.findIndex((l) => l.id === id);
   return i < 0 ? undefined : LESSONS[i + 1];
 }
+
+/** Passende Lektion zu einer Stufe („Was bedeutet V7?“) */
+export function lessonForNumeral(numeral: string): string {
+  if (/sus|5$/.test(numeral)) return 'chords-sus-power';
+  // Zwischendominanten und Tritonus-Vertreter
+  if (numeral.includes('/') || numeral === '♭II7') return 'functions-251';
+  if (/7|9|13|ø/.test(numeral)) return 'chords-sevenths';
+  return 'functions-tsd';
+}

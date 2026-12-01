@@ -2727,3 +2727,18 @@ input[type='range']:disabled {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+button.chord-numeral {
+  padding: var(--space-3xs) var(--space-2xs);
+  border: 0;
+  background: transparent;
+  text-decoration: underline dotted 1px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.asked {
+  max-width: 65ch;
+  margin-bottom: var(--space-lg);
+  padding: var(--space-sm) var(--space-md);
+  border-left: 2px solid var(--color-accent);
+  background: var(--color-paper-2);
+}

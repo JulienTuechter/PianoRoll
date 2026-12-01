@@ -4,6 +4,7 @@ import { useT } from '../i18n';
 import { useHarmony } from '../store/harmony-store';
 import { useSettings } from '../store/settings';
 import { BluesGuide } from './BluesGuide';
+import { NumeralLink } from './NumeralLink';
 import { Chip, chipId } from './HarmonyPanel';
 
 /** Harmonie-Leiste oben auf der Bühne (freies Spiel): Akkord groß, darunter Tonart und Folgeakkorde. */
@@ -24,7 +25,7 @@ export function HarmonyBar() {
         ) : (
           <span className="hb-symbol hb-empty" aria-label={t.harmony.noChord} />
         )}
-        {chordNumeral && <span className="chord-numeral">{chordNumeral}</span>}
+        {chordNumeral && <NumeralLink numeral={chordNumeral} />}
       </div>
       <div className="hb-meta">
         {key ? <strong>{keyName(key, t)}</strong> : <span>{t.harmony.keyUnknown}</span>}

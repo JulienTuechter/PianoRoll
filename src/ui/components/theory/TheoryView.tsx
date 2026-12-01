@@ -1,18 +1,21 @@
 import { useEffect } from 'react';
-import { lessonById, LESSONS, MODULES } from '../../../core/theory/lessons';
+import { lessonById, lessonForNumeral, LESSONS, MODULES } from '../../../core/theory/lessons';
 import { successRate } from '../../../core/theory/progress';
 import { useT } from '../../i18n';
 import { useTheory } from '../../store/theory-store';
 import { closeTheory, loadTheoryProgress, setMarks, stopPlaying } from '../../theory-service';
 import { LessonView } from './LessonView';
+import { AskedNumeral } from './AskedNumeral';
 import { useText } from './useText';
 
 /** Lernmodus „Musiktheorie“: links Module und Lektionen, rechts die gewählte Lektion. */
 export default function TheoryView() {
   const t = useT();
   const text = useText();
-  const { lessonId, progress } = useTheory();
-  const lesson = (lessonId && lessonById(lessonId)) || LESSONS[0];
+  const { lessonId, progress, asked } = useTheory();
+  // Eine gefragte Stufe bestimmt die Lektion, bis man selbst eine wählt
+  const id = lessonId ?? (asked ? lessonForNumeral(asked.numeral) : null);
+  const lesson = (id && lessonById(id)) || LESSONS[0];
 
   useEffect(() => {
     void loadTheoryProgress();
@@ -62,7 +65,10 @@ export default function TheoryView() {
           </div>
         ))}
       </nav>
-      <div className="theory-main">{lesson && <LessonView key={lesson.id} lesson={lesson} />}</div>
+      <div className="theory-main">
+        {asked && <AskedNumeral numeral={asked.numeral} musicalKey={asked.key} />}
+        {lesson && <LessonView key={lesson.id} lesson={lesson} />}
+      </div>
     </section>
   );
 }

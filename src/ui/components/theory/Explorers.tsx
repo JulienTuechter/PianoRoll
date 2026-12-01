@@ -28,7 +28,7 @@ import { keyName } from '../../../i18n/music';
 import type { TheoryMarks } from '../../harmony-service';
 import { useT } from '../../i18n';
 import { useTheory } from '../../store/theory-store';
-import { playSequence, setMarks, stopPlaying } from '../../theory-service';
+import { playSequence, practiceInKey, setMarks, stopPlaying } from '../../theory-service';
 import { Circle } from './Circle';
 import { useText } from './useText';
 
@@ -191,6 +191,9 @@ function CircleExplorer() {
             onClick={() => playSequence(progressionMidis(key, cadence), CHORD_MS, marks)}
           >
             {t.theory.playCadence(cadence.join('–'))}
+          </button>
+          <button className="btn primary" onClick={() => practiceInKey(key)} title={t.theory.practiceTitle}>
+            {t.theory.practice}
           </button>
         </div>
       </div>
