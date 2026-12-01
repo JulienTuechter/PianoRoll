@@ -10,7 +10,7 @@ import { useApp } from '../store/app-store';
  */
 export function MeasureTimeline() {
   const t = useT();
-  const song = useApp((s) => s.song);
+  const song = useApp((s) => (s.theoryOpen ? null : s.song));
   const loop = useApp((s) => s.loop);
   const loopEnabled = useApp((s) => s.loopEnabled);
   const heatmap = useApp((s) => (s.lastResult ? s.lastResult.heatmap : null));

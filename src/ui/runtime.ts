@@ -203,7 +203,7 @@ export function startRuntime(): () => void {
     const duringCountIn =
       ci !== null && e.type === 'noteon' && transport.position < ci.startSec - COUNT_IN_GRACE_SEC;
     judgedNow.clear();
-    if (engine && !duringCountIn) {
+    if (engine && !duringCountIn && !useApp.getState().theoryOpen) {
       engine.handleInput(e);
       pump(); // Begleitung zur gerade erfüllten Gruppe sofort spielen
     }
@@ -248,6 +248,14 @@ export function startRuntime(): () => void {
   });
 
   const offLoop = useApp.subscribe((a, prev) => {
+    // Abspielen, Aufnehmen oder ein anderes Stück beenden den Lernmodus
+    if (
+      a.theoryOpen &&
+      ((a.transport === 'playing' && prev.transport !== 'playing') ||
+        (a.recording && !prev.recording) ||
+        a.song?.id !== prev.song?.id)
+    )
+      useApp.getState().set({ theoryOpen: false });
     if (a.loop !== prev.loop || a.loopEnabled !== prev.loopEnabled) applyLoop();
   });
 

@@ -2496,3 +2496,166 @@ input[type='range']:disabled {
     animation: none;
   }
 }
+
+/* ── Lernmodus Musiktheorie ───────────────────────────────────────── */
+.theory {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  background: var(--color-paper);
+}
+.app.panel-open .theory {
+  padding-right: var(--panel-w);
+}
+.theory-nav {
+  overflow-y: auto;
+  padding: var(--space-md);
+  border-right: var(--rule-hair) solid var(--color-rule);
+}
+.theory-nav h3 {
+  margin: var(--space-md) 0 var(--space-2xs);
+}
+.theory-nav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lesson-link {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-xs);
+  width: 100%;
+  min-height: var(--control-s);
+  padding: var(--space-2xs) var(--space-xs);
+  align-items: center;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: transparent;
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .lesson-link:hover {
+    background: var(--color-paper-2);
+  }
+}
+.lesson-link[aria-current] {
+  border-left-color: var(--color-accent);
+  color: var(--color-ink);
+  font-weight: 500;
+}
+.lesson-progress {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.theory-main {
+  overflow-y: auto;
+  padding: var(--space-lg) var(--space-xl);
+}
+.lesson {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-md);
+  max-width: 920px;
+}
+.lesson h2 {
+  font-size: var(--text-3xl);
+}
+.lesson-text {
+  display: grid;
+  gap: var(--space-xs);
+  color: var(--color-ink-2);
+}
+.task {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-sm);
+  width: 100%;
+}
+.task h3 {
+  font-size: var(--text-lg);
+}
+.task-options,
+.task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+.task-feedback {
+  max-width: 65ch;
+}
+.circle {
+  width: min(400px, 100%);
+  height: auto;
+  overflow: visible;
+}
+.circle-key {
+  cursor: pointer;
+  outline: none;
+}
+.circle-key path {
+  fill: var(--color-paper-3);
+  stroke: var(--color-rule);
+}
+.circle-key.minor path {
+  fill: var(--color-paper-2);
+}
+.circle-key.hinted path {
+  stroke: var(--color-edge);
+  stroke-dasharray: 4 3;
+}
+.circle-key.on path {
+  fill: var(--color-accent);
+  stroke: var(--color-ink);
+  stroke-width: 2;
+}
+@media (hover: hover) {
+  .circle-key:hover:not(.on) path {
+    stroke: var(--color-ink-2);
+  }
+}
+.circle-key:focus-visible path {
+  stroke: var(--color-focus);
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+.circle-key text,
+.circle-center {
+  fill: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 20px;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+.circle-key.minor text {
+  font-size: 15px;
+}
+.circle-key.on text {
+  fill: var(--color-accent-ink);
+  font-weight: 700;
+}
+.circle-key text.circle-hint {
+  font-size: 11px;
+}
+@media (max-width: 900px) {
+  .app.panel-open .theory {
+    padding-right: 0;
+  }
+  .theory {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 30%) minmax(0, 1fr);
+  }
+  .theory-nav {
+    border-right: 0;
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+  }
+  .theory-main {
+    padding: var(--space-md);
+  }
+}

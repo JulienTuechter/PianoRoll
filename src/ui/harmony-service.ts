@@ -33,7 +33,15 @@ import { useApp } from './store/app-store';
 import { useHarmony, type KeySource, type SuggestionChip } from './store/harmony-store';
 import { useSettings } from './store/settings';
 
+/** Markierungen des Lernmodus: Skalentöne und hervorgehobene Tasten */
+export interface TheoryMarks {
+  scalePcs?: readonly number[] | undefined;
+  ghost?: readonly number[] | undefined;
+}
+
 export const harmonyLive = {
+  /** Lernmodus „Musiktheorie“: ersetzt die übrigen Markierungen, solange er offen ist */
+  theory: {} as TheoryMarks,
   /** Vom Nutzer gewählter Vorschlag (Hover/Anpinnen) */
   ghost: null as Voicing | null,
   /** Automatisch angezeigter wahrscheinlichster Folgeakkord (dezenter dargestellt) */
@@ -316,6 +324,8 @@ export function startHarmony(): () => void {
   };
 
   const offInput = hub.subscribe((e) => {
+    // Antworten im Lernmodus sind kein freies Spiel
+    if (useApp.getState().theoryOpen && e.type === 'noteon') return;
     if (e.type === 'noteon') {
       noteOnMs.set(e.midi, performance.now());
       tracker.noteOn(e.midi, e.timeMs, e.velocity);
@@ -362,6 +372,7 @@ export function startHarmony(): () => void {
       analyzeSong(a.song);
       schedule();
     }
+    if (a.theoryOpen !== prev.theoryOpen) schedule();
     // Start/Pause ändert, ob der automatische Vorschlag sichtbar ist
     if (a.transport !== prev.transport) schedule();
   });

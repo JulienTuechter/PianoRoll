@@ -34,6 +34,8 @@ interface AppState {
   lastPass: (PassSummary & { index: number; cleanStreak: number; tempoUp: number | null }) | null;
   /** Bibliotheks-Startansicht weggeklickt bzw. frei losgespielt (nur für diese Sitzung) */
   freePlay: boolean;
+  /** Lernmodus „Musiktheorie“ geöffnet */
+  theoryOpen: boolean;
   /** Läuft gerade eine Aufnahme? */
   recording: 'countin' | 'recording' | null;
   /** Letzte Aufnahme, die im Editor bearbeitet wird */
@@ -61,6 +63,7 @@ export const useApp = create<AppState>()((set) => ({
   loopEnabled: false,
   lastPass: null,
   freePlay: false,
+  theoryOpen: false,
   recording: null,
   take: null,
   offline: 'idle',

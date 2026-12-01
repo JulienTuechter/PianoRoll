@@ -58,6 +58,8 @@ export const de = {
     modeGroup: 'Modus',
     library: 'Bibliothek',
     libraryTitle: 'Bibliothek (Shift+B)',
+    theory: 'Musiktheorie',
+    theoryTitle: 'Lernmodus Musiktheorie öffnen oder schließen',
     freePlay: 'Freies Spiel',
     closeSong: 'Stück schließen',
     closeSongTitle: 'Stück schließen, zurück zum freien Spiel',
@@ -175,6 +177,39 @@ export const de = {
     freeWhenPaused: 'Freispiel-Vorschläge erscheinen, wenn das Stück pausiert.',
     keyMismatch: (played: string, song: string) =>
       `Hinweis: Dein Spiel klingt nach ${played}, das Stück steht in ${song}.`,
+  },
+
+  theory: {
+    heading: 'Musiktheorie',
+    modules: 'Module und Lektionen',
+    exit: 'Zurück zum Spielen',
+    done: 'abgeschlossen',
+    rate: (p: string) => `${p} richtig`,
+    explore: 'Ausprobieren',
+    tasks: 'Aufgaben',
+    taskOf: (n: number, total: number) => `Aufgabe ${n} von ${total}`,
+    how: {
+      'play-notes': 'Spiel die Töne nacheinander, in beliebiger Oktave.',
+      'play-chord':
+        'Spiel die Töne gleichzeitig. Mit der Maus nacheinander anklicken. Die Oktave ist beliebig.',
+      'choose-answer': 'Wähle eine Antwort.',
+      'pick-on-circle': 'Wähle auf dem Kreis: anklicken oder Pfeiltasten und Eingabetaste.',
+    },
+    notesDone: (n: number, total: number) => `${n} von ${total} Tönen`,
+    right: 'Richtig.',
+    wrong: 'Noch nicht richtig.',
+    retry: 'Nochmal versuchen',
+    nextTask: 'Weiter',
+    finish: 'Lektion abschließen',
+    finished: (correct: number, total: number) =>
+      `Lektion abgeschlossen: ${correct} von ${total} im ersten Versuch richtig.`,
+    again: 'Aufgaben wiederholen',
+    nextLesson: (title: string) => `Weiter mit: ${title}`,
+    circleHints: { relative: 'Paralleltonart', dominant: 'Dominante', subdominant: 'Subdominante' },
+    circleHintsShort: { relative: 'P', dominant: 'D', subdominant: 'S' },
+    circle: 'Quintenzirkel',
+    fn: { tonic: 'Tonika', subdominant: 'Subdominante', dominant: 'Dominante' },
+    fnShort: { tonic: 'T', subdominant: 'S', dominant: 'D' },
   },
 
   side: {

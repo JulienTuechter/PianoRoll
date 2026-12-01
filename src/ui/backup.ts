@@ -10,10 +10,12 @@ import {
   type RestoreSummary,
 } from '../core/library/backup';
 import { dayKey } from '../core/library/progress';
+import { mergeProgress, parseProgress, THEORY_PROGRESS_KEY } from '../core/theory/progress';
 import { t } from '../i18n';
 import { download } from './export';
 import { libraryRepo } from './library-repo';
 import { refreshLibrary } from './runtime';
+import { loadTheoryProgress } from './theory-service';
 import { useSettings } from './store/settings';
 
 export const LAST_BACKUP_KEY = 'lastBackupAt';
@@ -38,8 +40,17 @@ export function backupErrorMessage(err: unknown): string {
 export async function importBackupFile(file: File, opts: { settings: boolean }): Promise<RestoreSummary> {
   const parsed = parseBackup(await file.text());
   // Zeitpunkt der letzten Sicherung ist gerätebezogen und wird nicht übernommen
-  const settings = Object.fromEntries(Object.entries(parsed.settings).filter(([k]) => k !== LAST_BACKUP_KEY));
+  const settings = Object.fromEntries(
+    Object.entries(parsed.settings).filter(([k]) => k !== LAST_BACKUP_KEY && k !== THEORY_PROGRESS_KEY),
+  );
+  // Lernfortschritt ist keine Einstellung: wird immer und wie Durchgänge zusammengeführt
+  const theory = mergeProgress(
+    parseProgress(await libraryRepo.getSetting(THEORY_PROGRESS_KEY)),
+    parseProgress(parsed.settings[THEORY_PROGRESS_KEY]),
+  );
   const summary = await restoreBackup(libraryRepo, { ...parsed, settings }, opts);
+  await libraryRepo.setSetting(THEORY_PROGRESS_KEY, theory);
+  await loadTheoryProgress(true);
   if (summary.settingsRestored) await useSettings.persist.rehydrate();
   await refreshLibrary();
   return summary;

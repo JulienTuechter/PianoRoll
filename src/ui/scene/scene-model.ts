@@ -9,7 +9,7 @@ import type { Hand } from '../../core/note-event-model/types';
 import type { FallingFrame, RisingFrame } from '../canvas/falling-notes-renderer';
 import type { KeyboardFrame } from '../canvas/keyboard-renderer';
 import { layoutForWidth } from '../canvas/layout-cache';
-import { freeTrail, harmonyLive } from '../harmony-service';
+import { freeTrail, harmonyLive, type TheoryMarks } from '../harmony-service';
 import { getEngine, getWaitEngine, handFor, hub, live, transport } from '../runtime';
 import { useApp } from '../store/app-store';
 import { useHarmony } from '../store/harmony-store';
@@ -46,6 +46,11 @@ function spellFor(key: Parameters<typeof speller>[0]): (pc: number) => string {
   return spellCache.fn;
 }
 
+function theoryGhost(m: TheoryMarks): KeyboardFrame['ghost'] {
+  const [bass, ...upper] = m.ghost ?? [];
+  return bass === undefined ? null : { bass, upper };
+}
+
 export function prefersReducedMotion(): boolean {
   return typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
@@ -78,7 +83,10 @@ export class SceneModel {
     const dt = this.lastMs === 0 ? 0 : Math.min(0.1, (now - this.lastMs) / 1000);
     this.lastMs = now;
     const layout = layoutForWidth(size.width);
-    const song = useApp.getState().song;
+    const app = useApp.getState();
+    // Im Lernmodus gehört die Klaviatur der Lektion: kein Stück, keine Engine, keine Vorschläge
+    const theory = app.theoryOpen ? harmonyLive.theory : null;
+    const song = theory ? null : app.song;
 
     const pitchMode = s.noteColorMode === 'pitch';
     const left = hexToNumber(handColors.left);
@@ -89,14 +97,14 @@ export class SceneModel {
     const freeHand = (midi: number): Hand => (midi < s.splitPoint ? 'left' : 'right');
 
     const pos = transport.position;
-    const engine = getEngine();
-    const wait = getWaitEngine();
+    const engine = theory ? null : getEngine();
+    const wait = theory ? null : getWaitEngine();
     const group = wait?.currentGroup ?? null;
     if (this.idCache.group !== group)
       this.idCache = { group, ids: new Set(group?.notes.map((n) => n.id) ?? []) };
     const ci = live.countIn;
     const hideBeforeSec = ci && pos < ci.startSec ? ci.startSec : null;
-    const notes = live.notes;
+    const notes = theory ? [] : live.notes;
     const loop = live.loop;
 
     // ── Notenbereich ───────────────────────────────────────────────
@@ -175,9 +183,9 @@ export class SceneModel {
       hint: wait?.hint ?? false,
       nowMs: now,
       approaching: this.approaching.size > 0 ? this.approaching : null,
-      ghost: harmonyLive.ghost ?? harmonyLive.autoGhost,
-      ghostSoft: harmonyLive.ghost === null,
-      scalePcs: harmonyLive.scalePcs,
+      ghost: theory ? theoryGhost(theory) : (harmonyLive.ghost ?? harmonyLive.autoGhost),
+      ghostSoft: !theory && harmonyLive.ghost === null,
+      scalePcs: theory ? (theory.scalePcs ? new Set(theory.scalePcs) : null) : harmonyLive.scalePcs,
       labels: s.keyboardLabels === 'off' ? null : simulatorLabels(s.simulatorOctave, s.keyboardLabels),
     };
 

@@ -11,6 +11,7 @@ import {
   transport,
 } from '../runtime';
 import { freeBeat } from '../free-metronome';
+import { closeTheory, openTheory } from '../theory-service';
 import { toggleRecording } from '../recording';
 import { useApp } from '../store/app-store';
 import { t as msg } from '../../i18n';
@@ -32,6 +33,7 @@ export function TransportBar() {
   const metronome = useSettings((s) => s.metronome);
   const loopEnabled = useApp((s) => s.loopEnabled);
   const recording = useApp((s) => s.recording);
+  const theoryOpen = useApp((s) => s.theoryOpen);
   const update = useSettings((s) => s.update);
   const panelOpen = useSettings((s) => s.sidePanelOpen);
   const sliderRef = useRef<HTMLInputElement>(null);
@@ -83,8 +85,17 @@ export function TransportBar() {
         >
           <Icon name="library" /> {t.transport.library}
         </button>
+        <button
+          className={`btn ghost${theoryOpen ? ' active' : ''}`}
+          onClick={() => (theoryOpen ? closeTheory() : openTheory())}
+          disabled={recording !== null}
+          title={t.transport.theoryTitle}
+          aria-pressed={theoryOpen}
+        >
+          <Icon name="theory" /> {t.transport.theory}
+        </button>
         <div className="song-title" title={song?.title}>
-          {song ? song.title : t.transport.freePlay}
+          {theoryOpen ? t.transport.theory : song ? song.title : t.transport.freePlay}
         </div>
         {song && (
           <button
@@ -176,7 +187,10 @@ export function TransportBar() {
                 key={v}
                 className={view === v ? 'on' : ''}
                 title={t.transport.views[v].title}
-                onClick={() => update({ view: v })}
+                onClick={() => {
+                  closeTheory();
+                  update({ view: v });
+                }}
               >
                 {t.transport.views[v].label}
               </button>
@@ -188,9 +202,12 @@ export function TransportBar() {
           {MODES.map((m) => (
             <button
               key={m}
-              className={mode === m ? 'on' : ''}
+              className={mode === m && !theoryOpen ? 'on' : ''}
               title={t.transport.modes[m].title}
-              onClick={() => update({ mode: m })}
+              onClick={() => {
+                closeTheory();
+                update({ mode: m });
+              }}
             >
               {t.transport.modes[m].label}
             </button>
@@ -246,6 +263,7 @@ export function TransportBar() {
 
 type IconName =
   | 'library'
+  | 'theory'
   | 'close'
   | 'start'
   | 'rec'
@@ -275,6 +293,14 @@ function Icon({ name }: { name: IconName }) {
       return (
         <svg {...common} aria-hidden="true">
           <path d="M4 4v16M9 4v16M14 5l5 14.5" />
+        </svg>
+      );
+    case 'theory':
+      return (
+        <svg {...common} aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 3v5M12 16v5M3 12h5M16 12h5" />
         </svg>
       );
     case 'close':

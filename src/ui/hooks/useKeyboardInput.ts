@@ -24,6 +24,10 @@ export function useKeyboardInput(enabled: boolean) {
     const onDown = (e: KeyboardEvent) => {
       if (isEditable(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
 
+      // Lernmodus: Leertaste und Pfeile bedienen die Lektion (Knöpfe, Quintenzirkel), nicht das Stück
+      const theory = useApp.getState().theoryOpen;
+      if (theory && (e.code === 'Space' || e.code.startsWith('Arrow'))) return;
+
       if (e.code === 'Space') {
         e.preventDefault();
         if (!e.repeat) {
@@ -48,7 +52,7 @@ export function useKeyboardInput(enabled: boolean) {
         }
         return;
       }
-      if (e.code === 'KeyL' && !e.shiftKey) {
+      if (e.code === 'KeyL' && !e.shiftKey && !theory) {
         e.preventDefault();
         if (!e.repeat) toggleLoop();
         return;
