@@ -50,8 +50,8 @@ export function HarmonyBar() {
           </button>
         </div>
       )}
-      <BluesGuide />
       {key && reason && <p className="hb-reason">{surpriseText(reason, key, t)}</p>}
+      <BluesGuide />
     </div>
   );
 }

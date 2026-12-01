@@ -94,9 +94,11 @@ export function TransportBar() {
         >
           <Icon name="theory" /> {t.transport.theory}
         </button>
-        <div className="song-title" title={song?.title}>
-          {theoryOpen ? t.transport.theory : song ? song.title : t.transport.freePlay}
-        </div>
+        {!theoryOpen && (
+          <div className="song-title" title={song?.title}>
+            {song ? song.title : t.transport.freePlay}
+          </div>
+        )}
         {song && (
           <button
             className="btn icon close-song"
@@ -236,6 +238,7 @@ export function TransportBar() {
           title={t.transport.panel}
           aria-label={t.transport.panel}
           aria-pressed={panelOpen}
+          disabled={theoryOpen}
         >
           <Icon name="panel" />
         </button>

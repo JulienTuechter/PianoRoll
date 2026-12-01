@@ -2505,9 +2505,6 @@ input[type='range']:disabled {
   grid-template-columns: 260px minmax(0, 1fr);
   background: var(--color-paper);
 }
-.app.panel-open .theory {
-  padding-right: var(--panel-w);
-}
 .theory-nav {
   overflow-y: auto;
   padding: var(--space-md);
@@ -2644,9 +2641,6 @@ input[type='range']:disabled {
   font-size: 11px;
 }
 @media (max-width: 900px) {
-  .app.panel-open .theory {
-    padding-right: 0;
-  }
   .theory {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 30%) minmax(0, 1fr);

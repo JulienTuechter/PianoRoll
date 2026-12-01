@@ -29,6 +29,8 @@ export function App() {
   const onboardingDone = useSettings((s) => s.onboardingDone);
   const activeDeviceId = useApp((s) => s.midi.activeDeviceId);
   const panelOpen = useSettings((s) => s.sidePanelOpen);
+  // Im Lernmodus gelten die Einstellungen der Seitenleiste nicht
+  const theoryOpen = useApp((s) => s.theoryOpen);
   const immersive = useImmersive();
 
   useLocaleSync();
@@ -45,7 +47,7 @@ export function App() {
   }, [activeDeviceId]);
 
   return (
-    <div className={`app${immersive ? ' immersive' : ''}${panelOpen ? ' panel-open' : ''}`}>
+    <div className={`app${immersive ? ' immersive' : ''}${panelOpen && !theoryOpen ? ' panel-open' : ''}`}>
       <TransportBar />
       <MeasureTimeline />
       <main className="main">

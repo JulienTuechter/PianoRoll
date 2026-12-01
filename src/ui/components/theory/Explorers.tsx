@@ -135,6 +135,29 @@ function CircleExplorer() {
             {t.theory.enharmonic(key.mode === 'major' ? t.music.key('G♭', false) : t.music.key('D♯', true))}
           </p>
         )}
+        <div className="task-actions">
+          <button
+            className="btn"
+            onClick={() =>
+              playSequence(
+                scaleMidis(f.tonic, key.mode === 'major' ? 'major' : 'natural minor').map((m) => [m]),
+                NOTE_MS,
+                marks,
+              )
+            }
+          >
+            {t.theory.playScale}
+          </button>
+          <button
+            className="btn"
+            onClick={() => playSequence(progressionMidis(key, cadence), CHORD_MS, marks)}
+          >
+            {t.theory.playCadence(cadence.join('–'))}
+          </button>
+          <button className="btn primary" onClick={() => practiceInKey(key)} title={t.theory.practiceTitle}>
+            {t.theory.practice}
+          </button>
+        </div>
         <dl className="facts">
           <dt>{t.theory.signature}</dt>
           <dd data-testid="signature">{t.theory.signatureText(f.signature, names(f.accidentals))}</dd>
@@ -173,29 +196,6 @@ function CircleExplorer() {
             ))}
           </tbody>
         </table>
-        <div className="task-actions">
-          <button
-            className="btn"
-            onClick={() =>
-              playSequence(
-                scaleMidis(f.tonic, key.mode === 'major' ? 'major' : 'natural minor').map((m) => [m]),
-                NOTE_MS,
-                marks,
-              )
-            }
-          >
-            {t.theory.playScale}
-          </button>
-          <button
-            className="btn"
-            onClick={() => playSequence(progressionMidis(key, cadence), CHORD_MS, marks)}
-          >
-            {t.theory.playCadence(cadence.join('–'))}
-          </button>
-          <button className="btn primary" onClick={() => practiceInKey(key)} title={t.theory.practiceTitle}>
-            {t.theory.practice}
-          </button>
-        </div>
       </div>
     </div>
   );
