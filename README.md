@@ -18,6 +18,8 @@ Built with React and TypeScript.
 - **Works offline:** after the first visit a service worker keeps the app, the piano samples and the catalogue available without a network connection.
 - **Stage:** WebGL rendering (PixiJS, loaded on demand) with a Canvas 2D fallback. Glowing notes with bloom, sparks that scale with velocity, and keys lit in the note's color. Hits throw sparks and wrong keys flash red. Colors go by hand or by pitch, with three quality levels. `prefers-reduced-motion` turns off sparks and flashing. The controls fade out while you play.
 - **Harmony Assist:** detects the current chord and key (Krumhansl–Schmuckler) and suggests next chords with scale degrees and ghost notes. Inside a song it shows the upcoming chord and alternatives.
+- **Free-play styles:** Pop, Rock, Blues (with an optional 12-bar guide), Jazz, Classical and Lo-fi/Soul, each with its own transitions and progressions. A variety slider, a "surprise me" button and two-note voicings (power chords, guide tones). Fifths played on their own are recognised as power chords.
+- **Music theory:** interactive circle of fifths plus lessons and exercises on intervals, scales, chords and cadences, answered on the piano, the computer keyboard or by click. Progress stays on your device.
 - **Recording** with count-in and metronome. Quantization supports 1/4, 1/8, 1/16, triplets and swing, plus minimum length, overlap handling and hand splitting. The score preview updates as you go.
 - **Export** to MIDI, MusicXML, SVG or PNG, for recordings and for loaded songs.
 - **Library** stored in IndexedDB that tracks your progress (last practiced, best accuracy). Recordings are saved there too.
@@ -108,7 +110,11 @@ library/          slugs.json (stable URLs) and redirects.json for the library pa
 public/library/   catalog.json + midi/: pieces for the app catalogue and the library pages
 ```
 
-`src/core` covers MIDI input, file loading, the note model, transport, the wait and performance engines, scoring, chord and key detection, harmony suggestions, the notation builder, recorder, quantizer, MIDI/MusicXML export and audio. It must not import React, and ESLint enforces this.
+`src/core` covers MIDI input, file loading, the note model, transport, the wait and performance engines, scoring, chord and key detection, harmony suggestions, music theory lessons, the notation builder, recorder, quantizer, MIDI/MusicXML export and audio. It must not import React, and ESLint enforces this.
+
+### Adding a style or a lesson
+
+Styles are data in `src/core/harmony-suggestions/styles.ts`, lessons in `src/core/theory/modules/`. The tests check that every referenced degree exists and every text is present in both languages.
 
 ### Adding a language
 
