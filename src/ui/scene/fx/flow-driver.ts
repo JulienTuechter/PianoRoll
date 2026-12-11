@@ -6,6 +6,7 @@
  * den Empfänger (FlowSink), nicht ob dahinter GPU-Flüssigkeit, CPU-Feld oder beides steckt.
  */
 import type { FxEvent, HeldNote } from '../types';
+import type { Accent } from './accents';
 import type { FlowSink, Splat } from './flow';
 
 /** Rot für falsche Tasten (wie das Tastenflackern) */
@@ -21,6 +22,10 @@ export interface FlowInput {
   held: readonly HeldNote[];
   dt: number;
   layout: KeyGeometry;
+  /** Laute Noten und Akkorde: zusätzlicher kräftiger Stoß */
+  accents?: readonly Accent[];
+  /** Effektstärke (1 = normal), skaliert die Rauchmenge */
+  intensity?: number;
 }
 
 /** Strategie: Form eines Impulses für eine Ereignisart (ohne Ort und Zufallsstreuung) */
@@ -80,6 +85,7 @@ export class FlowDriver {
   /** `originY`: Höhe der Treffer-Linie (Unterkante des Notenbereichs) */
   drive(input: FlowInput, originY: number): void {
     const y = originY - 2;
+    const gain = input.intensity ?? 1;
     for (const e of input.events) {
       const k = input.layout.byMidi[e.midi];
       if (!k) continue;
@@ -91,9 +97,10 @@ export class FlowDriver {
         -style.lift(e),
         k.w * style.radius(e),
         style.color(e),
-        style.amount(e),
+        style.amount(e) * gain,
       );
     }
+    for (const a of input.accents ?? []) this.accent(a, input.layout, y, gain);
     const dt = Math.max(0, input.dt);
     if (dt === 0) return;
     for (const h of input.held) {
@@ -106,8 +113,31 @@ export class FlowDriver {
         -HELD_ACCEL * dt,
         k.w * 0.7,
         h.color,
-        HELD_AMOUNT * dt,
+        HELD_AMOUNT * dt * gain,
       );
+    }
+  }
+
+  /**
+   * Akkord: breite Fontäne über der ganzen Tastengruppe. Laute Note: nur ein kräftiger Stoß
+   * (Bewegung ohne zusätzlichen Rauch), der den vorhandenen Rauch auseinandertreibt.
+   */
+  private accent(a: Accent, layout: KeyGeometry, y: number, gain: number): void {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const m of a.midis) {
+      const k = layout.byMidi[m];
+      if (!k) continue;
+      lo = Math.min(lo, k.x);
+      hi = Math.max(hi, k.x + k.w);
+    }
+    if (lo > hi) return;
+    const x = (lo + hi) / 2;
+    if (a.kind === 'chord') {
+      const half = (hi - lo) / 2;
+      this.emit(x, y, 0, -(700 + 700 * a.velocity), half + 30, a.color, (0.25 + 0.35 * a.velocity) * gain);
+    } else {
+      this.emit(x, y, 0, -(900 + 600 * a.velocity), (hi - lo) * 2.2, a.color, 0);
     }
   }
 

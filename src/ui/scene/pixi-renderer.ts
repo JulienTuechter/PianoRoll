@@ -26,9 +26,26 @@ import { theme } from '../theme';
 import { hexToNumber, mix } from './colors';
 import { FlowSystem } from './fx/flow-system';
 import { Sparks } from './fx/sparks';
+import { AccentDetector, type Accent } from './fx/accents';
+import { spanOf, type EffectContext, type SceneEffect } from './fx/effects/effect';
+import { KeyGlow } from './fx/effects/key-glow';
+import { Saber } from './fx/effects/saber';
+import { ShakeEffect } from './fx/effects/shake';
+import { Shockwaves } from './fx/effects/shockwaves';
+import { EffectColorizer, paletteFor } from './fx/palette';
 import { Pool } from './pool';
+import {
+  CAP,
+  HALO,
+  capsuleTexture,
+  domeTexture,
+  haloTexture,
+  radialTexture,
+  rampDownTexture,
+  rampTexture,
+} from './textures';
 import { QUALITY, burstCount, burstLife, type QualityProfile } from './quality';
-import type { FxEvent, NoteRenderer, SceneFrame, SceneSize } from './types';
+import type { FxEvent, HeldNote, NoteRenderer, SceneFrame, SceneSize } from './types';
 
 const BG = hexToNumber(theme.bg);
 const LANE_BLACK = hexToNumber(theme.laneBlack);
@@ -40,74 +57,8 @@ const IVORY_SHADE = hexToNumber(theme.whiteKeyShade);
 const EBONY = hexToNumber(theme.blackKey);
 const EBONY_TOP = hexToNumber(theme.blackKeyTop);
 const LINE_COLOR = hexToNumber(theme.nowLine);
-const LINE_GLOW = 0xff9a4a;
 const WAIT_GLOW = hexToNumber(theme.waitGlow);
 const WRONG = 0xff3b30;
-
-/** Abmessungen der Kapsel-Textur (Nine-Slice: Ecken bleiben rund, die Mitte wird gestreckt) */
-const CAP = { w: 24, h: 48, r: 7, border: 8, borderV: 9 };
-const HALO = { w: 72, h: 104, pad: 22, border: 30, borderV: 34 };
-
-function canvasOf(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext('2d')!];
-}
-
-/** Kapsel: weißer Umriss + innerer Verlauf (am Kopf hell). Weiß, damit `tint` die Notenfarbe setzt. */
-function capsuleTexture(headAtBottom: boolean): Texture {
-  const [c, ctx] = canvasOf(CAP.w, CAP.h);
-  const g = ctx.createLinearGradient(0, 0, 0, CAP.h);
-  const tail = 'rgba(255,255,255,0.16)';
-  const head = 'rgba(255,255,255,0.78)';
-  g.addColorStop(0, headAtBottom ? tail : head);
-  g.addColorStop(1, headAtBottom ? head : tail);
-  ctx.beginPath();
-  ctx.roundRect(1, 1, CAP.w - 2, CAP.h - 2, CAP.r);
-  ctx.fillStyle = g;
-  ctx.fill();
-  ctx.lineWidth = 1.6;
-  ctx.strokeStyle = 'rgba(255,255,255,1)';
-  ctx.stroke();
-  return Texture.from(c);
-}
-
-/** Weicher Lichtschein um eine Kapsel */
-function haloTexture(): Texture {
-  const [c, ctx] = canvasOf(HALO.w, HALO.h);
-  ctx.shadowColor = 'rgba(255,255,255,1)';
-  ctx.shadowBlur = 16;
-  ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  ctx.beginPath();
-  ctx.roundRect(HALO.pad, HALO.pad, HALO.w - HALO.pad * 2, HALO.h - HALO.pad * 2, CAP.r);
-  ctx.fill();
-  return Texture.from(c);
-}
-
-/** Runder Lichtfleck (Tastenlicht, Funken) */
-function radialTexture(size: number, core = 0): Texture {
-  const [c, ctx] = canvasOf(size, size);
-  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  if (core > 0) g.addColorStop(core, 'rgba(255,255,255,0.7)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, size, size);
-  return Texture.from(c);
-}
-
-/** Vertikaler Verlauf: transparent oben → voll unten (Führungsstrahl) bzw. symmetrisch (Lichtband) */
-function rampTexture(symmetric: boolean): Texture {
-  const [c, ctx] = canvasOf(4, 64);
-  const g = ctx.createLinearGradient(0, 0, 0, 64);
-  g.addColorStop(0, 'rgba(255,255,255,0)');
-  if (symmetric) g.addColorStop(0.5, 'rgba(255,255,255,1)');
-  g.addColorStop(1, symmetric ? 'rgba(255,255,255,0)' : 'rgba(255,255,255,1)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 4, 64);
-  return Texture.from(c);
-}
 
 /** Tastenform mit unten abgerundeten Ecken */
 function keyPath(g: Graphics, x: number, y: number, w: number, h: number, r: number): Graphics {
@@ -146,8 +97,9 @@ export class PixiRenderer implements NoteRenderer {
   private readonly haloLayer = new Container();
   private readonly noteLayer = new Container();
   private readonly glowLayer = new Container();
-  private readonly lineGlow = new Sprite();
-  private readonly line = new Graphics();
+  /** Ebene der zusätzlichen Effekte (Tastenlicht, Lichtstreifen, Schockwellen) */
+  private readonly fxLayer = new Container();
+  private readonly keyGlowLayer = new Container();
 
   // Texturen und Pools (in mount angelegt)
   private tex!: {
@@ -158,6 +110,8 @@ export class PixiRenderer implements NoteRenderer {
     spark: Texture;
     beam: Texture;
     band: Texture;
+    ring: Texture;
+    rampDown: Texture;
   };
   private notes!: Pool<NineSliceSprite>;
   private notesUp!: Pool<NineSliceSprite>;
@@ -170,9 +124,12 @@ export class PixiRenderer implements NoteRenderer {
   /** Rauch und Strömung (Facade); Funken lesen die Strömung über `flow.field` */
   private readonly flow = new FlowSystem();
   private qualityKey = '';
+  private host: HTMLElement | null = null;
 
   // Zustand der Effekte
-  private lineBoost = 0;
+  private effects: SceneEffect[] = [];
+  private readonly accents = new AccentDetector();
+  private readonly colorizer = new EffectColorizer();
   private readonly flashes: { midi: number; color: number; t: number; wrong: boolean }[] = [];
   private readonly streamAcc = new Map<number, number>();
 
@@ -195,6 +152,7 @@ export class PixiRenderer implements NoteRenderer {
     app.canvas.classList.add('scene-canvas');
     app.canvas.setAttribute('aria-hidden', 'true');
     host.prepend(app.canvas);
+    this.host = host;
 
     const overlay = document.createElement('canvas');
     overlay.className = 'scene-overlay';
@@ -212,6 +170,8 @@ export class PixiRenderer implements NoteRenderer {
       spark: radialTexture(32, 0.25),
       beam: rampTexture(false),
       band: rampTexture(true),
+      ring: domeTexture(512),
+      rampDown: rampDownTexture(),
     };
 
     const nine = (texture: Texture, b: number, bv: number) => () => {
@@ -237,20 +197,26 @@ export class PixiRenderer implements NoteRenderer {
     this.glows = new Pool(this.glowLayer, sprite(this.tex.glow, 0.5, 0.5));
     this.beams = new Pool(this.beamLayer, sprite(this.tex.beam, 0, 0));
 
-    this.lineGlow.texture = this.tex.band;
-    this.lineGlow.anchor.set(0, 0.5);
-    this.lineGlow.blendMode = 'add';
-
     this.keyboard.addChild(this.whiteBase, this.whiteLit, this.blackBase, this.blackLit);
     this.emissive.addChild(
+      this.keyGlowLayer,
       this.beamLayer,
       this.haloLayer,
       this.noteLayer,
       this.glowLayer,
-      this.lineGlow,
-      this.line,
+      this.fxLayer,
     );
     app.stage.addChild(this.lanes, this.dyn, this.keyboard, this.emissive);
+
+    // Weitere Effekte: eigenständige Klassen hinter einer Schnittstelle
+    this.effects = [
+      new KeyGlow(this.keyGlowLayer, this.tex.rampDown),
+      new Saber(this.fxLayer, { band: this.tex.band, glow: this.tex.glow }, WAIT_GLOW, LINE_COLOR),
+      new Shockwaves(this.fxLayer, app.stage, this.tex.ring),
+      new ShakeEffect((x, y) => {
+        if (this.host) this.host.style.transform = x || y ? `translate3d(${x}px, ${y}px, 0)` : '';
+      }),
+    ];
 
     this.resize(size);
   }
@@ -273,13 +239,7 @@ export class PixiRenderer implements NoteRenderer {
     this.emissive.filterArea = area;
     if (this.sparks) this.sparks.container.boundsArea = area;
     this.keyboard.y = size.fallHeight;
-    this.lineGlow.width = size.width;
-    this.lineGlow.height = 36;
-    this.lineGlow.y = size.fallHeight;
-    this.line
-      .clear()
-      .rect(0, size.fallHeight - 1, size.width, 2)
-      .fill(LINE_COLOR);
+    for (const e of this.effects) e.resize(size);
     this.layoutDirty = true;
   }
 
@@ -312,9 +272,9 @@ export class PixiRenderer implements NoteRenderer {
     this.layoutDirty = false;
   }
 
-  private applyQuality(key: string, reducedMotion: boolean): void {
+  private applyQuality(key: string, reducedMotion: boolean, smoke: boolean): void {
     const q = QUALITY[key as keyof typeof QUALITY];
-    const full = `${key}-${reducedMotion}`;
+    const full = `${key}-${reducedMotion}-${smoke}`;
     if (full === this.qualityKey) return;
     this.qualityKey = full;
     this.quality = q;
@@ -327,7 +287,7 @@ export class PixiRenderer implements NoteRenderer {
     } else {
       this.emissive.filters = [];
     }
-    this.flow.configure({ enabled: !reducedMotion, fluid: q.fluid });
+    this.flow.configure({ enabled: !reducedMotion, fluid: smoke ? q.fluid : false });
     const max = reducedMotion ? 0 : q.maxParticles;
     if (!this.sparks || this.sparks.max !== max) {
       if (this.sparks) {
@@ -350,7 +310,7 @@ export class PixiRenderer implements NoteRenderer {
   render(f: SceneFrame): void {
     const app = this.app;
     if (!app || this.size.width <= 0) return;
-    this.applyQuality(f.quality, f.reducedMotion);
+    this.applyQuality(f.quality, f.reducedMotion, f.fx.smoke);
     const q = this.quality!;
     if (this.layoutDirty || this.builtFor !== f.layout) this.buildStatic(f.layout);
 
@@ -368,14 +328,32 @@ export class PixiRenderer implements NoteRenderer {
       else this.drawRising(f, q);
     }
     this.drawKeys(f, t, motion);
-    this.drawEffects(f, q, t, motion);
+
+    // Effektfarben (Schema) und musikalische Akzente einmal pro Frame
+    const palette = paletteFor(f.fx.scheme);
+    const events = this.colorizer.events(f.events, palette, t);
+    const held = this.colorizer.held(f.held, palette, t);
+    const accents = this.accents.detect(events, f.nowMs);
+    this.drawEffects(f, q, events, held, accents, motion);
+    const ctx: EffectContext = {
+      frame: f,
+      size: this.size,
+      motion,
+      quality: q,
+      fx: f.fx,
+      palette,
+      events,
+      held,
+      accents,
+    };
+    for (const e of this.effects) e.update(ctx);
 
     this.halos.end();
     this.notes.end();
     this.notesUp.end();
     this.glows.end();
     this.beams.end();
-    this.flow.update(f);
+    this.flow.update({ events, held, dt: f.dt, layout: f.layout, accents, intensity: f.fx.intensity });
     this.sparks?.update(f.dt, this.flow.field, q.flowCoupling);
 
     app.render();
@@ -565,12 +543,21 @@ export class PixiRenderer implements NoteRenderer {
     }
   }
 
-  private drawEffects(f: SceneFrame, q: QualityProfile, t: number, motion: boolean): void {
+  /** Funken und Treffer-Blitze (Lichtstreifen, Schockwellen usw. stecken in `effects`) */
+  private drawEffects(
+    f: SceneFrame,
+    q: QualityProfile,
+    events: readonly FxEvent[],
+    held: readonly HeldNote[],
+    accents: readonly Accent[],
+    motion: boolean,
+  ): void {
     const { layout } = f;
     const fh = this.size.fallHeight;
     const sparks = motion && fh > 0 ? this.sparks : null;
+    const gain = f.fx.intensity;
 
-    for (const e of f.events) {
+    for (const e of events) {
       const k = layout.byMidi[e.midi];
       if (!k) continue;
       const x = k.x + k.w / 2;
@@ -578,21 +565,17 @@ export class PixiRenderer implements NoteRenderer {
         this.flashes.push({ midi: e.midi, color: WRONG, t: f.nowMs, wrong: true });
         continue;
       }
-      if (e.kind === 'hit') {
-        this.flashes.push({ midi: e.midi, color: e.color, t: f.nowMs, wrong: false });
-        this.lineBoost = Math.min(1, this.lineBoost + 0.35 * e.strength);
-      } else {
-        this.lineBoost = Math.min(1, this.lineBoost + 0.12);
-      }
-      if (sparks) this.burst(sparks, e, x, fh, k.w, q);
+      if (e.kind === 'hit') this.flashes.push({ midi: e.midi, color: e.color, t: f.nowMs, wrong: false });
+      if (sparks) this.burst(sparks, e, x, fh, k.w, q, gain);
     }
+    if (sparks) for (const a of accents) if (a.kind === 'chord') this.chordFan(sparks, f, a, q, gain);
 
     // Dünner Funkenstrom über gehaltenen Noten
     if (sparks) {
-      for (const h of f.held) {
+      for (const h of held) {
         const k = layout.byMidi[h.midi];
         if (!k) continue;
-        let acc = (this.streamAcc.get(h.midi) ?? Math.random()) + q.streamRate * f.dt;
+        let acc = (this.streamAcc.get(h.midi) ?? Math.random()) + q.streamRate * gain * f.dt;
         while (acc >= 1) {
           acc -= 1;
           sparks.spawn(
@@ -636,23 +619,19 @@ export class PixiRenderer implements NoteRenderer {
         g.alpha = 0.9 * (1 - age) ** 2;
       }
     }
-
-    // Treffer-Linie: glüht, zuckt leicht, wird bei Treffern heller; beim Warten pulsiert sie hell
-    const waiting = f.falling.kind === 'song' && f.falling.frame.waiting;
-    this.lineBoost *= Math.exp(-4 * f.dt);
-    const flick = motion
-      ? 0.9 + 0.06 * Math.sin(t * 37) * Math.sin(t * 13.7) + 0.04 * (Math.random() - 0.5)
-      : 1;
-    const waitPulse = waiting ? (motion ? 0.5 + 0.5 * Math.sin(t * Math.PI * 1.6) : 0.7) : 0;
-    this.lineGlow.tint = waiting ? mix(LINE_GLOW, WAIT_GLOW, 0.5 * waitPulse) : LINE_GLOW;
-    this.lineGlow.alpha = Math.min(1, (0.42 + 0.45 * this.lineBoost + 0.25 * waitPulse) * flick);
-    this.lineGlow.y = fh + (motion ? (Math.random() - 0.5) * 0.8 : 0);
-    this.line.alpha = Math.min(1, 0.85 + 0.15 * flick + 0.2 * this.lineBoost);
   }
 
-  private burst(sparks: Sparks, e: FxEvent, x: number, y: number, keyW: number, q: QualityProfile): void {
+  private burst(
+    sparks: Sparks,
+    e: FxEvent,
+    x: number,
+    y: number,
+    keyW: number,
+    q: QualityProfile,
+    gain: number,
+  ): void {
     const kind = e.kind === 'wrong' ? 'press' : e.kind;
-    const n = burstCount(kind, e.velocity, e.strength, q);
+    const n = Math.round(burstCount(kind, e.velocity, e.strength, q) * gain);
     const life = burstLife(e.velocity);
     const power = 0.6 + 0.7 * e.velocity;
     const spread = kind === 'hit' ? 1.05 : 0.7;
@@ -673,6 +652,30 @@ export class PixiRenderer implements NoteRenderer {
     }
   }
 
+  /** Akkord: breiter Funkenfächer über die ganze Tastengruppe */
+  private chordFan(sparks: Sparks, f: SceneFrame, a: Accent, q: QualityProfile, gain: number): void {
+    const span = spanOf(f, a.midis);
+    if (!span) return;
+    const fh = this.size.fallHeight;
+    const n = Math.round((40 + 50 * a.velocity) * q.particleScale * gain);
+    const half = span.half + f.layout.whiteWidth;
+    for (let i = 0; i < n; i++) {
+      const u = Math.random() * 2 - 1;
+      // Fächer: außen schräg nach außen, in der Mitte steil nach oben
+      const angle = -Math.PI / 2 + u * 0.9 + (Math.random() - 0.5) * 0.3;
+      const speed = (260 + Math.random() * 520) * (0.7 + 0.6 * a.velocity);
+      sparks.spawn(
+        span.x + u * half,
+        fh - 1,
+        Math.cos(angle) * speed,
+        Math.sin(angle) * speed,
+        0.6 + Math.random() * 0.7,
+        0.22 + Math.random() * 0.34,
+        Math.random() < 0.35 ? mix(a.color, 0xffffff, 0.7) : a.color,
+      );
+    }
+  }
+
   /** Text und Zeichen scharf über dem WebGL-Bild */
   private drawOverlay(f: SceneFrame): void {
     const ctx = this.octx;
@@ -689,6 +692,9 @@ export class PixiRenderer implements NoteRenderer {
   }
 
   destroy(): void {
+    for (const e of this.effects) e.destroy();
+    this.effects = [];
+    this.host = null;
     this.flow.destroy();
     this.overlay?.remove();
     this.overlay = null;

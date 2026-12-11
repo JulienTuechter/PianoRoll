@@ -106,11 +106,29 @@ export interface Settings {
   animations: boolean;
   /** Notenfarbe nach Hand oder nach Tonhöhe (links kühl, rechts warm) */
   noteColorMode: NoteColorMode;
+  /** Farbschema der Effekte (Rauch, Funken, Schockwellen, Lichtstreifen) */
+  fxScheme: FxScheme;
+  /** Effektstärke (FX_INTENSITY_MIN..FX_INTENSITY_MAX, 1 = normal) */
+  fxIntensity: number;
+  /** Leuchtender Rauch aus den Tasten */
+  fxSmoke: boolean;
+  /** Schockwelle bei lauten Noten und Akkorden */
+  fxShockwave: boolean;
+  /** Bildwackeln bei Akkorden und sehr lauten Noten */
+  fxShake: boolean;
   /** Seitenleiste über der Bühne sichtbar */
   sidePanelOpen: boolean;
 }
 
 export type VisualQuality = 'low' | 'medium' | 'high';
+/** Farbschemata der Effekte; „notes“ = Notenfarben übernehmen */
+export const FX_SCHEMES = ['notes', 'neon', 'fire', 'ocean', 'aurora', 'pastel'] as const;
+export type FxScheme = (typeof FX_SCHEMES)[number];
+export function isFxScheme(v: unknown): v is FxScheme {
+  return typeof v === 'string' && (FX_SCHEMES as readonly string[]).includes(v);
+}
+export const FX_INTENSITY_MIN = 0.25;
+export const FX_INTENSITY_MAX = 1.5;
 export type NoteColorMode = 'hand' | 'pitch';
 
 interface SettingsStore extends Settings {
@@ -178,6 +196,12 @@ export const defaultSettings: Settings = {
   visualQuality: 'medium',
   animations: false,
   noteColorMode: 'hand',
+  fxScheme: 'notes',
+  fxIntensity: 1,
+  fxSmoke: true,
+  fxShockwave: true,
+  // Wackeln lenkt beim Üben ab und ist für manche unangenehm: nur auf Wunsch
+  fxShake: false,
   // Auf schmalen Bildschirmen verdeckt die Leiste sonst die halbe Bühne
   sidePanelOpen: typeof window === 'undefined' || window.innerWidth > 900,
 };
@@ -224,6 +248,12 @@ export function migrateSettings(persisted: unknown): Settings {
   merged.harmonyVariety = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : defaultSettings.harmonyVariety;
   if (!isStyleId(merged.harmonyStyle)) merged.harmonyStyle = defaultSettings.harmonyStyle;
   if (!VOICING_PREFS.includes(merged.harmonyVoicing)) merged.harmonyVoicing = defaultSettings.harmonyVoicing;
+  // v12: Effekt-Einstellungen
+  if (!isFxScheme(merged.fxScheme)) merged.fxScheme = defaultSettings.fxScheme;
+  const fi = merged.fxIntensity;
+  merged.fxIntensity = Number.isFinite(fi)
+    ? Math.min(FX_INTENSITY_MAX, Math.max(FX_INTENSITY_MIN, fi))
+    : defaultSettings.fxIntensity;
   return merged;
 }
 
@@ -235,7 +265,7 @@ export const useSettings = create<SettingsStore>()(
     }),
     {
       name: 'pianist-settings',
-      version: 11,
+      version: 12,
       storage: createJSONStorage(() => idbStorage),
       // Neue Felder bekommen Standardwerte; unbekannte alte Felder werden ignoriert
       migrate: migrateSettings,

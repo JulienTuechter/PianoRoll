@@ -8,7 +8,7 @@
 import type { FallingFrame, RisingFrame } from '../canvas/falling-notes-renderer';
 import type { KeyboardLayout } from '../canvas/keyboard-layout';
 import type { KeyboardFrame } from '../canvas/keyboard-renderer';
-import type { VisualQuality } from '../store/settings';
+import type { FxScheme, VisualQuality } from '../store/settings';
 
 export interface SceneSize {
   /** CSS-Pixel */
@@ -50,6 +50,16 @@ export interface HeldNote {
   color: number;
 }
 
+/** Einstellungen der Effekte (nur WebGL-Bühne) */
+export interface FxOptions {
+  scheme: FxScheme;
+  /** Stärke aller Effekte, 1 = normal */
+  intensity: number;
+  smoke: boolean;
+  shockwave: boolean;
+  shake: boolean;
+}
+
 export interface SceneFrame {
   nowMs: number;
   /** Sekunden seit dem letzten Frame (0 im ersten) */
@@ -65,6 +75,7 @@ export interface SceneFrame {
   events: readonly FxEvent[];
   quality: VisualQuality;
   reducedMotion: boolean;
+  fx: FxOptions;
 }
 
 export interface NoteRenderer {

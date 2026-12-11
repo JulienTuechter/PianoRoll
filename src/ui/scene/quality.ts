@@ -16,6 +16,12 @@ export interface QualityProfile {
   fluid: false | Partial<FluidConfig>;
   /** Wie schnell Funken der Strömung folgen (1/s, 0 = ballistisch) */
   flowCoupling: number;
+  /** Gleichzeitige Schockwellen (Ringe) */
+  maxShockwaves: number;
+  /** Schockwellen verzerren das Bild (ein Vollbild-Filter je Welle) */
+  distortion: boolean;
+  /** Höchstens so viele verzerrende Wellen gleichzeitig */
+  maxDistortions: number;
 }
 
 export const QUALITY: Record<VisualQuality, QualityProfile> = {
@@ -28,6 +34,9 @@ export const QUALITY: Record<VisualQuality, QualityProfile> = {
     antialias: false,
     fluid: false,
     flowCoupling: 2,
+    maxShockwaves: 3,
+    distortion: false,
+    maxDistortions: 0,
   },
   medium: {
     maxParticles: 1400,
@@ -38,6 +47,9 @@ export const QUALITY: Record<VisualQuality, QualityProfile> = {
     antialias: true,
     fluid: { simRes: 96, dyeRes: 384, pressureIterations: 14 },
     flowCoupling: 3,
+    maxShockwaves: 5,
+    distortion: true,
+    maxDistortions: 2,
   },
   high: {
     maxParticles: 3200,
@@ -48,6 +60,9 @@ export const QUALITY: Record<VisualQuality, QualityProfile> = {
     antialias: true,
     fluid: { simRes: 160, dyeRes: 720, pressureIterations: 24 },
     flowCoupling: 3.5,
+    maxShockwaves: 8,
+    distortion: true,
+    maxDistortions: 3,
   },
 };
 

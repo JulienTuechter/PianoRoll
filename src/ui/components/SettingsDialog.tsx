@@ -8,6 +8,7 @@ import { defaultSettings, useSettings, type VisualQuality } from '../store/setti
 import { prefersReducedMotion } from '../scene/scene-model';
 import { LATENCY_MAX_MS } from '../../core/latency/calibration';
 import { BackupPanel } from './BackupPanel';
+import { EffectSettings } from './EffectSettings';
 import { LatencyCalibration } from './LatencyCalibration';
 import { SuggestionSettings } from './SuggestionSettings';
 import { MidiStatusPanel } from './MidiStatus';
@@ -158,6 +159,7 @@ export function SettingsDialog() {
             </button>
           </div>
         </div>
+        <EffectSettings />
         <label className="check">
           <input
             type="checkbox"

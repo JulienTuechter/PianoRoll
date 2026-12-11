@@ -213,4 +213,22 @@ describe('Migration der Einstellungen', () => {
     expect(m).toMatchObject({ harmonyStyle: 'pop', harmonyVariety: 1, harmonyVoicing: 'auto' });
     expect(migrateSettings({ harmonyVariety: null }).harmonyVariety).toBe(0.4);
   });
+  it('v12: Effekt-Einstellungen mit Standardwerten, ungültige ersetzt bzw. begrenzt', () => {
+    expect(migrateSettings({})).toMatchObject({
+      fxScheme: 'notes',
+      fxIntensity: 1,
+      fxSmoke: true,
+      fxShockwave: true,
+      fxShake: false,
+    });
+    expect(migrateSettings({ fxScheme: 'disco', fxIntensity: 9 })).toMatchObject({
+      fxScheme: 'notes',
+      fxIntensity: 1.5,
+    });
+    expect(migrateSettings({ fxScheme: 'fire', fxIntensity: 0 })).toMatchObject({
+      fxScheme: 'fire',
+      fxIntensity: 0.25,
+    });
+    expect(migrateSettings({ fxIntensity: 'viel' }).fxIntensity).toBe(1);
+  });
 });

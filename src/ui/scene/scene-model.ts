@@ -282,6 +282,13 @@ export class SceneModel {
       events: this.events,
       quality: s.visualQuality,
       reducedMotion: this.reducedMotion || !s.animations,
+      fx: {
+        scheme: s.fxScheme,
+        intensity: s.fxIntensity,
+        smoke: s.fxSmoke,
+        shockwave: s.fxShockwave,
+        shake: s.fxShake,
+      },
     };
   }
 }
