@@ -13,8 +13,6 @@ import {
   Graphics,
   isWebGLSupported,
   NineSliceSprite,
-  Particle,
-  ParticleContainer,
   Rectangle,
   Sprite,
   Texture,
@@ -26,6 +24,9 @@ import { BLACK_HEIGHT_RATIO, type KeyboardLayout } from '../canvas/keyboard-layo
 import { drawKeyboardAnnotations } from '../canvas/keyboard-renderer';
 import { theme } from '../theme';
 import { hexToNumber, mix } from './colors';
+import { FlowSystem } from './fx/flow-system';
+import { Sparks } from './fx/sparks';
+import { Pool } from './pool';
 import { QUALITY, burstCount, burstLife, type QualityProfile } from './quality';
 import type { FxEvent, NoteRenderer, SceneFrame, SceneSize } from './types';
 
@@ -120,126 +121,6 @@ function keyPath(g: Graphics, x: number, y: number, w: number, h: number, r: num
     .closePath();
 }
 
-/** Wiederverwendbare Sprites: pro Frame von vorn vergeben, Rest unsichtbar */
-class Pool<T extends Container> {
-  private items: T[] = [];
-  private used = 0;
-  constructor(
-    private readonly parent: Container,
-    private readonly create: () => T,
-  ) {}
-  begin(): void {
-    this.used = 0;
-  }
-  next(): T {
-    let item = this.items[this.used];
-    if (!item) {
-      item = this.create();
-      this.items.push(item);
-      this.parent.addChild(item);
-    }
-    this.used++;
-    item.visible = true;
-    return item;
-  }
-  end(): void {
-    for (let i = this.used; i < this.items.length; i++) this.items[i]!.visible = false;
-  }
-}
-
-/** Funken als Struktur aus Arrays (keine Objekte pro Funke im Takt) */
-class Sparks {
-  readonly container: ParticleContainer;
-  private readonly sprites: Particle[] = [];
-  private x: Float32Array;
-  private y: Float32Array;
-  private vx: Float32Array;
-  private vy: Float32Array;
-  private life: Float32Array;
-  private maxLife: Float32Array;
-  private size: Float32Array;
-  private color: Uint32Array;
-  private count = 0;
-
-  constructor(
-    readonly max: number,
-    texture: Texture,
-  ) {
-    this.container = new ParticleContainer({
-      texture,
-      dynamicProperties: { position: true, color: true, vertex: true, rotation: false, uvs: false },
-    });
-    this.container.blendMode = 'add';
-    for (let i = 0; i < max; i++) {
-      const p = new Particle({ texture, anchorX: 0.5, anchorY: 0.5, alpha: 0 });
-      this.sprites.push(p);
-      this.container.addParticle(p);
-    }
-    this.x = new Float32Array(max);
-    this.y = new Float32Array(max);
-    this.vx = new Float32Array(max);
-    this.vy = new Float32Array(max);
-    this.life = new Float32Array(max);
-    this.maxLife = new Float32Array(max);
-    this.size = new Float32Array(max);
-    this.color = new Uint32Array(max);
-  }
-
-  spawn(x: number, y: number, vx: number, vy: number, life: number, size: number, color: number): void {
-    if (this.count >= this.max) return;
-    const i = this.count++;
-    this.x[i] = x;
-    this.y[i] = y;
-    this.vx[i] = vx;
-    this.vy[i] = vy;
-    this.life[i] = life;
-    this.maxLife[i] = life;
-    this.size[i] = size;
-    this.color[i] = color;
-  }
-
-  /** Aufsteigende Funken: Startimpuls nach oben, Luftwiderstand, leichter Fall am Ende */
-  update(dt: number): void {
-    const drag = Math.max(0, 1 - 2.2 * dt);
-    let w = 0;
-    for (let i = 0; i < this.count; i++) {
-      const life = this.life[i]! - dt;
-      if (life <= 0) continue;
-      const vx = this.vx[i]! * drag;
-      const vy = this.vy[i]! * drag + 160 * dt;
-      this.x[w] = this.x[i]! + vx * dt;
-      this.y[w] = this.y[i]! + vy * dt;
-      this.vx[w] = vx;
-      this.vy[w] = vy;
-      this.life[w] = life;
-      this.maxLife[w] = this.maxLife[i]!;
-      this.size[w] = this.size[i]!;
-      this.color[w] = this.color[i]!;
-      w++;
-    }
-    this.count = w;
-    for (let i = 0; i < this.max; i++) {
-      const p = this.sprites[i]!;
-      if (i >= this.count) {
-        if (p.alpha !== 0) p.alpha = 0;
-        continue;
-      }
-      const t = this.life[i]! / this.maxLife[i]!;
-      p.x = this.x[i]!;
-      p.y = this.y[i]!;
-      p.alpha = Math.min(1, t * 1.4);
-      const s = this.size[i]! * (0.55 + 0.45 * t);
-      p.scaleX = s;
-      p.scaleY = s;
-      p.tint = this.color[i]!;
-    }
-  }
-
-  clear(): void {
-    this.count = 0;
-  }
-}
-
 export class PixiRenderer implements NoteRenderer {
   readonly kind = 'webgl' as const;
 
@@ -286,6 +167,8 @@ export class PixiRenderer implements NoteRenderer {
   private sparks: Sparks | null = null;
   private bloom: AdvancedBloomFilter | null = null;
   private quality: QualityProfile | null = null;
+  /** Rauch und Strömung (Facade); Funken lesen die Strömung über `flow.field` */
+  private readonly flow = new FlowSystem();
   private qualityKey = '';
 
   // Zustand der Effekte
@@ -318,6 +201,7 @@ export class PixiRenderer implements NoteRenderer {
     overlay.setAttribute('aria-hidden', 'true');
     host.append(overlay);
     this.overlay = overlay;
+    this.flow.mount(host, overlay);
     this.octx = overlay.getContext('2d');
 
     this.tex = {
@@ -384,6 +268,7 @@ export class PixiRenderer implements NoteRenderer {
       this.overlay.width = Math.max(1, Math.round(size.width * size.dpr));
       this.overlay.height = Math.max(1, Math.round(h * size.dpr));
     }
+    this.flow.resize(size.width, size.fallHeight);
     const area = new Rectangle(0, 0, Math.max(1, size.width), Math.max(1, h));
     this.emissive.filterArea = area;
     if (this.sparks) this.sparks.container.boundsArea = area;
@@ -442,6 +327,7 @@ export class PixiRenderer implements NoteRenderer {
     } else {
       this.emissive.filters = [];
     }
+    this.flow.configure({ enabled: !reducedMotion, fluid: q.fluid });
     const max = reducedMotion ? 0 : q.maxParticles;
     if (!this.sparks || this.sparks.max !== max) {
       if (this.sparks) {
@@ -489,9 +375,11 @@ export class PixiRenderer implements NoteRenderer {
     this.notesUp.end();
     this.glows.end();
     this.beams.end();
-    this.sparks?.update(f.dt);
+    this.flow.update(f);
+    this.sparks?.update(f.dt, this.flow.field, q.flowCoupling);
 
     app.render();
+    this.flow.render();
     this.drawOverlay(f);
   }
 
@@ -801,6 +689,7 @@ export class PixiRenderer implements NoteRenderer {
   }
 
   destroy(): void {
+    this.flow.destroy();
     this.overlay?.remove();
     this.overlay = null;
     this.octx = null;

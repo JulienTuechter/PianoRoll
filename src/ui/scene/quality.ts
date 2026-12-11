@@ -1,4 +1,5 @@
 import type { VisualQuality } from '../store/settings';
+import type { FluidConfig } from './fx/fluid/webgl-fluid';
 
 export interface QualityProfile {
   /** Obergrenze gleichzeitiger Funken */
@@ -11,10 +12,23 @@ export interface QualityProfile {
   /** Weicher Lichtschein um Kapseln (ersetzt den Bloom auf „Niedrig“ nur teilweise) */
   halo: boolean;
   antialias: boolean;
+  /** Leuchtender Rauch auf der GPU (false = aus) */
+  fluid: false | Partial<FluidConfig>;
+  /** Wie schnell Funken der Strömung folgen (1/s, 0 = ballistisch) */
+  flowCoupling: number;
 }
 
 export const QUALITY: Record<VisualQuality, QualityProfile> = {
-  low: { maxParticles: 300, particleScale: 0.35, streamRate: 6, bloom: false, halo: true, antialias: false },
+  low: {
+    maxParticles: 300,
+    particleScale: 0.35,
+    streamRate: 6,
+    bloom: false,
+    halo: true,
+    antialias: false,
+    fluid: false,
+    flowCoupling: 2,
+  },
   medium: {
     maxParticles: 1400,
     particleScale: 0.75,
@@ -22,6 +36,8 @@ export const QUALITY: Record<VisualQuality, QualityProfile> = {
     bloom: { resolution: 0.5, quality: 4, blur: 6 },
     halo: true,
     antialias: true,
+    fluid: { simRes: 96, dyeRes: 384, pressureIterations: 14 },
+    flowCoupling: 3,
   },
   high: {
     maxParticles: 3200,
@@ -30,6 +46,8 @@ export const QUALITY: Record<VisualQuality, QualityProfile> = {
     bloom: { resolution: 1, quality: 6, blur: 9 },
     halo: true,
     antialias: true,
+    fluid: { simRes: 160, dyeRes: 720, pressureIterations: 24 },
+    flowCoupling: 3.5,
   },
 };
 

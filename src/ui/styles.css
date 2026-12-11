@@ -706,11 +706,16 @@ input[type='range']:disabled {
   pointer-events: none;
 }
 .scene-canvas,
+.scene-fluid,
 .scene-overlay {
   position: absolute;
   top: 0;
   left: 0;
   display: block;
+}
+/* Leuchtender Rauch (nur Notenbereich): hellt die Bühne auf, verdunkelt nie */
+.scene-fluid {
+  mix-blend-mode: screen;
 }
 .stage,
 .keyboard-wrap {
