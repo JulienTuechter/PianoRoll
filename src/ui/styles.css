@@ -10,6 +10,7 @@
 /* Hallmark · role colours beyond the ramp (hand colours, own key press, right/wrong/timing, recording) are functional and colour-blind tuned, declared below as tokens */
 /* Hallmark · redesign: full, app scope · 2026-11-18 · history, catalogue, backup recomposed in Kiln (locked) · history: the level now as one Fraunces figure beside the practice curve, facts as a hairline stat grid, bars as two heat strips on shared columns (no text on heat), the log with figures · catalogue: a repertoire in columns by grade · backup: led by the last backup as a fact in a smoked well, one ghost action each, no second filled primary */
 /* Hallmark · finish-review: subagent · fix · 8 findings · 8 resolved (bar values under the strips, per-action status, no green beside the ramp, phone states captured and run rows restacked, caption break, flush catalogue rules, tag on the composer line, tooltip flips below) · dismissed 41 on .stage-col, pre-existing and outside these screens, body ink inherited */
+/* Hallmark · redesign: full, app scope · 2026-12-11 · toolbar and settings recomposed in Kiln (locked) · toolbar: a masthead (wordmark, destinations, the piece by name in Fraunces, view and mode, tools) over a full-width deck with a song (Play as the one ember, the scrubber taking the room, clock and bar as two separate figures, loop, metronome, tempo); free play stays one row; destinations drop to icons with their names kept for assistive tech under 1280px · settings: an index rail that marks the section in view beside one scrolling pane, rows read text left and switch right, actions fixed at the rail's foot, a tab row and a two-column footer on a phone · reworded: the clock no longer joins time and bar with a middle dot (63) */
 @import url('./tokens.css');
 @import url('./base.css');
 
@@ -114,36 +115,56 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Top bar: three zones ─────────────────────────────────────────── */
+/* ── Top bar: a masthead and, with a song, the deck below it ────────
+ * Masthead: wordmark and destinations, the piece by name, how you look and practise, tools.
+ * Deck (only with a song): the transport across the full width, Play as the one ember. */
 .transport {
   flex: none;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: 'nav title mode tools';
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-xs) var(--space-lg);
-  min-height: 60px;
+  column-gap: var(--space-lg);
   min-width: 0;
-  padding: var(--space-xs) var(--space-lg);
+  padding: 0 var(--space-lg);
   background: var(--color-chrome);
   border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+.transport:not(.has-song) {
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  grid-template-areas: 'nav title deck mode tools';
+}
+.transport.has-song {
+  grid-template-areas:
+    'nav title mode tools'
+    'deck deck deck deck';
 }
 .tz {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
   min-width: 0;
+  min-height: 60px;
 }
 .tz-nav {
-  flex: 0 1 auto;
+  grid-area: nav;
+  gap: var(--space-2xs);
+}
+.tz-title {
+  grid-area: title;
+  gap: var(--space-2xs);
 }
 .tz-mode {
-  flex: none;
+  grid-area: mode;
   gap: var(--space-sm);
+}
+.tz-tools {
+  grid-area: tools;
+  gap: var(--space-2xs);
 }
 .brand {
   flex: none;
-  margin-right: var(--space-sm);
+  margin-right: var(--space-md);
   font-family: var(--font-display);
   font-weight: var(--display-weight);
   font-size: var(--text-xl);
@@ -152,44 +173,74 @@ kbd {
   color: var(--color-ink);
 }
 .song-title {
-  flex: 0 1 auto;
-  min-width: 60px;
-  max-width: 280px;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--color-ink-2);
-  font-weight: 500;
+  padding-left: var(--space-md);
+  border-left: var(--rule-hair) solid var(--color-rule);
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--tracking-display);
+  line-height: 1.2;
 }
-.transport-controls {
-  flex: 1 1 260px;
-  justify-content: center;
+
+/* Deck */
+.tz-transport {
+  grid-area: deck;
+  gap: var(--space-lg);
+}
+.transport.has-song .tz-transport {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-height: 64px;
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+.deck-keys,
+.deck-aux {
+  display: flex;
+  align-items: center;
   gap: var(--space-xs);
-  min-width: 200px;
+}
+.deck-track {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-width: 0;
 }
 .position {
   flex: 1;
   min-width: 80px;
-  max-width: 520px;
 }
 .time {
-  color: var(--color-ink-2);
-  font-size: var(--text-sm);
+  color: var(--color-ink);
+  font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .time.lcd {
-  min-width: 12em;
-  text-align: center;
+  min-width: 6.5em;
+  text-align: right;
+}
+.bar-no {
+  min-width: 4.5em;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .tempo {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
+  margin-left: var(--space-sm);
+  padding-left: var(--space-md);
+  border-left: var(--rule-hair) solid var(--color-rule);
   color: var(--color-muted);
 }
 .tempo input {
-  width: 96px;
+  width: 112px;
 }
 .tempo-value {
   min-width: 3.4em;
@@ -1793,7 +1844,7 @@ input[type='range']:disabled {
 }
 .latency-beats {
   display: flex;
-  gap: 4px;
+  gap: var(--space-2xs);
 }
 .latency-beats span {
   width: 10px;
@@ -1833,29 +1884,48 @@ input[type='range']:disabled {
 }
 
 /* ── Narrow windows ───────────────────────────────────────────────── */
-/* With a song the bar carries view, mode and tempo too: the transport takes its own centred row instead of wrapping at random */
-@media (max-width: 1500px) {
-  .transport:has(.play) .tz-transport {
-    order: 3;
-    flex-basis: 100%;
+/* Destinations keep their icon and their name for assistive tech; the title takes the room */
+@media (max-width: 1280px) {
+  .nav-btn {
+    width: var(--control);
+    padding: 0;
+  }
+  .nav-btn .btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
-@media (max-width: 1180px) {
-  .tz-transport {
-    order: 3;
-    flex-basis: 100%;
+/* View and mode take their own row under the masthead */
+@media (max-width: 960px) {
+  .transport,
+  .transport:not(.has-song) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'nav title tools'
+      'mode mode deck';
+  }
+  .transport.has-song {
+    grid-template-areas:
+      'nav title tools'
+      'mode mode mode'
+      'deck deck deck';
+  }
+  .tz-mode {
+    min-height: 52px;
+    overflow-x: auto;
+  }
+  .transport:not(.has-song) .tz-transport {
+    justify-content: flex-end;
   }
 }
 @media (max-width: 900px) {
   .app.panel-open .stage-empty,
   .app.panel-open .notation-scroll {
     padding-right: var(--space-md);
-  }
-  .tempo input {
-    width: 72px;
-  }
-  .song-title {
-    display: none;
   }
   .stage-empty {
     padding: var(--space-xl) var(--space-md);
@@ -1865,15 +1935,46 @@ input[type='range']:disabled {
   }
 }
 @media (max-width: 700px) {
-  .tempo-label {
+  .brand {
+    margin-right: var(--space-xs);
+  }
+  .song-title {
+    padding-left: var(--space-sm);
+    font-size: var(--text-md);
+  }
+  .transport.has-song .tz-transport {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'keys track'
+      'aux aux';
+    row-gap: 0;
+    column-gap: var(--space-md);
+  }
+  .deck-keys {
+    grid-area: keys;
+  }
+  .deck-track {
+    grid-area: track;
+    gap: var(--space-sm);
+  }
+  .deck-aux {
+    grid-area: aux;
+    min-height: 52px;
+  }
+  .bar-no {
     display: none;
   }
-  .tz,
-  .tz-mode {
-    flex-wrap: wrap;
+  .time.lcd {
+    min-width: 0;
+    font-size: var(--text-sm);
   }
-  .tz-mode {
-    flex: 1 1 100%;
+  .tempo {
+    flex: 1;
+  }
+  .tempo input {
+    flex: 1;
+    width: auto;
+    min-width: 72px;
   }
   .hud-item {
     min-width: 0;
@@ -2740,4 +2841,197 @@ button.chord-numeral {
   padding: var(--space-sm) var(--space-md);
   border-left: 2px solid var(--color-accent);
   background: var(--color-paper-2);
+}
+
+/* ── Settings: an index rail beside one scrolling pane ───────────────
+ * The rail names every section and marks the one in view; the actions stay put at its foot.
+ * Rows read text left, control right, so a long list scans like a form, not a page. */
+.settings-dialog {
+  width: min(1040px, calc(100% - 32px));
+  height: min(800px, calc(100dvh - 48px));
+  padding: 0;
+  overflow: hidden;
+}
+.settings-dialog[open] {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+}
+.settings-rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  min-height: 0;
+  padding: var(--space-xl) var(--space-md) var(--space-lg);
+  border-right: var(--rule-hair) solid var(--color-rule);
+  background: var(--color-paper);
+}
+.settings-rail h2 {
+  margin: 0;
+  padding: 0 var(--space-sm);
+  font-size: var(--text-2xl);
+}
+.settings-index {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  min-height: 0;
+  overflow-y: auto;
+}
+.settings-index button {
+  flex: none;
+  min-height: var(--control);
+  padding: var(--space-2xs) var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-well);
+  background: transparent;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-short) var(--ease-out),
+    color var(--dur-short) var(--ease-out);
+}
+@media (hover: hover) {
+  .settings-index button:hover:not(.on) {
+    color: var(--color-ink);
+  }
+}
+.settings-index button:active {
+  background: var(--color-paper-2);
+}
+.settings-index button.on {
+  background: var(--color-accent-wash);
+  color: var(--color-ink);
+  font-weight: 500;
+}
+.settings-actions {
+  flex-direction: column;
+  align-items: stretch;
+  margin: 0;
+  padding: var(--space-md) 0 0;
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+.settings-actions .btn {
+  padding-inline: var(--space-sm);
+}
+.settings-pane {
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-md) var(--space-xl) var(--space-2xl);
+  scroll-padding-top: var(--space-md);
+}
+.settings-pane fieldset {
+  max-width: 640px;
+  padding: var(--space-lg) 0 var(--space-xl);
+}
+.settings-pane fieldset:first-child {
+  border-top: 0;
+}
+.settings-pane legend {
+  margin-bottom: var(--space-sm);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--tracking-display);
+}
+.settings-pane .check {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-lg);
+  min-height: 44px;
+  margin: 0;
+  color: var(--color-ink);
+}
+.settings-pane .check input[type='checkbox'] {
+  margin: 0;
+}
+.settings-pane .help {
+  margin: 0 0 var(--space-sm);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+.settings-pane .field {
+  margin: var(--space-sm) 0;
+}
+.settings-pane .field + .help {
+  margin-top: calc(-1 * var(--space-2xs));
+}
+.fx-settings {
+  margin-top: var(--space-xs);
+}
+
+@media (max-width: 760px) {
+  .settings-dialog {
+    width: calc(100% - 16px);
+    height: calc(100dvh - 16px);
+    max-height: none;
+  }
+  .settings-dialog[open] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  .settings-rail {
+    display: contents;
+  }
+  .settings-rail h2 {
+    padding: var(--space-lg) var(--space-lg) var(--space-xs);
+  }
+  .settings-index {
+    flex: none;
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 0 var(--space-md) var(--space-sm);
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+  }
+  .settings-pane {
+    order: 1;
+    padding: 0 var(--space-lg) var(--space-xl);
+  }
+  .settings-index button {
+    flex: none;
+    white-space: nowrap;
+  }
+  .settings-actions {
+    order: 2;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-xs);
+    padding: var(--space-sm) var(--space-md);
+    background: var(--color-paper);
+  }
+  .settings-actions .btn {
+    min-height: var(--control);
+    padding-block: var(--space-2xs);
+    font-size: var(--text-xs);
+    line-height: 1.25;
+    white-space: normal;
+    text-align: center;
+  }
+  .settings-actions .btn.primary {
+    grid-column: 1 / -1;
+    font-size: var(--text-sm);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-index button {
+    transition: none;
+  }
+}
+
+/* Toolbar fixes: free play keeps record and metronome together; on a phone the two choices stack */
+.transport:not(.has-song) .tz-transport {
+  gap: var(--space-xs);
+}
+@media (max-width: 560px) {
+  .tz-mode {
+    flex-wrap: wrap;
+    row-gap: var(--space-xs);
+    padding-block: var(--space-xs);
+    overflow-x: visible;
+  }
 }

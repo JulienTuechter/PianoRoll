@@ -39,6 +39,7 @@ export function TransportBar() {
   const sliderRef = useRef<HTMLInputElement>(null);
   const metroRef = useRef<HTMLButtonElement>(null);
   const timeRef = useRef<HTMLSpanElement>(null);
+  const barRef = useRef<HTMLSpanElement>(null);
   const dragging = useRef(false);
 
   // Position direkt ins DOM schreiben, ohne React-Rerender pro Frame
@@ -51,13 +52,12 @@ export function TransportBar() {
         sliderRef.current.value = String(pos);
       }
       if (timeRef.current) {
+        timeRef.current.textContent = msg().transport.clock(formatTime(pos), formatTime(transport.duration));
+      }
+      if (barRef.current) {
         let measure = 0;
         for (const m of live.measures) if (m.startSec <= pos + 1e-6) measure = m.index + 1;
-        timeRef.current.textContent = msg().transport.time(
-          formatTime(pos),
-          formatTime(transport.duration),
-          measure ? String(measure) : '–',
-        );
+        barRef.current.textContent = msg().transport.bar(measure ? String(measure) : '–');
       }
       // Schlag-Impuls am Metronom-Knopf (freies Spiel)
       const mb = metroRef.current;
@@ -75,25 +75,28 @@ export function TransportBar() {
   const playing = state === 'playing';
 
   return (
-    <header className="transport">
+    <header className={`transport${song ? ' has-song' : ''}`}>
       <div className="tz tz-nav">
         <div className="brand">Pianist</div>
         <button
-          className="btn ghost"
+          className="btn ghost nav-btn"
           onClick={() => setApp({ libraryOpen: true })}
           title={t.transport.libraryTitle}
         >
-          <Icon name="library" /> {t.transport.library}
+          <Icon name="library" /> <span className="btn-label">{t.transport.library}</span>
         </button>
         <button
-          className={`btn ghost${theoryOpen ? ' active' : ''}`}
+          className={`btn ghost nav-btn${theoryOpen ? ' active' : ''}`}
           onClick={() => (theoryOpen ? closeTheory() : openTheory())}
           disabled={recording !== null}
           title={t.transport.theoryTitle}
           aria-pressed={theoryOpen}
         >
-          <Icon name="theory" /> {t.transport.theory}
+          <Icon name="theory" /> <span className="btn-label">{t.transport.theory}</span>
         </button>
+      </div>
+
+      <div className="tz tz-title">
         {!theoryOpen && (
           <div className="song-title" title={song?.title}>
             {song ? song.title : t.transport.freePlay}
@@ -109,76 +112,6 @@ export function TransportBar() {
             <Icon name="close" />
           </button>
         )}
-      </div>
-
-      <div className="tz tz-transport transport-controls">
-        {song && (
-          <button
-            className="btn round"
-            onClick={() => seek(0)}
-            title={t.transport.toStart}
-            aria-label={t.transport.toStart}
-          >
-            <Icon name="start" />
-          </button>
-        )}
-        <button
-          className={`btn round rec${recording ? ' active' : ''}`}
-          onClick={toggleRecording}
-          title={recording ? t.transport.recordStop : t.transport.recordStart}
-          aria-pressed={recording !== null}
-          aria-label={t.transport.record}
-        >
-          <Icon name={recording ? 'stop' : 'rec'} />
-        </button>
-        {song && (
-          <button
-            className="btn round play"
-            onClick={togglePlay}
-            title={t.transport.playTitle}
-            aria-label={playing ? t.transport.pause : t.transport.play}
-          >
-            <Icon name={playing ? 'pause' : 'play'} />
-          </button>
-        )}
-        {/* Ohne Stück gibt es nichts zu spulen: Regler bleibt im DOM (Ref), wird aber ausgeblendet */}
-        <input
-          ref={sliderRef}
-          className="position"
-          type="range"
-          min={0}
-          step={0.01}
-          defaultValue={0}
-          disabled={!song}
-          hidden={!song}
-          aria-label={t.transport.position}
-          onPointerDown={() => (dragging.current = true)}
-          onPointerUp={() => (dragging.current = false)}
-          onChange={(e) => seek(Number(e.target.value))}
-          onKeyDown={(e) => e.preventDefault()}
-        />
-        <span ref={timeRef} className="time lcd" hidden={!song} />
-        {song && (
-          <button
-            className={`btn round toggle${loopEnabled ? ' active' : ''}`}
-            onClick={toggleLoop}
-            title={t.transport.loopTitle}
-            aria-pressed={loopEnabled}
-            aria-label={t.transport.loop}
-          >
-            <Icon name="loop" />
-          </button>
-        )}
-        <button
-          className={`btn round toggle${metronome ? ' active' : ''}`}
-          ref={metroRef}
-          onClick={toggleMetronome}
-          title={t.transport.metronomeTitle}
-          aria-pressed={metronome}
-          aria-label={t.transport.metronome}
-        >
-          <Icon name="metronome" />
-        </button>
       </div>
 
       <div className="tz tz-mode">
@@ -215,23 +148,9 @@ export function TransportBar() {
             </button>
           ))}
         </div>
+      </div>
 
-        {song && (
-          <label className="tempo" title={t.transport.tempoTitle}>
-            <span className="tempo-label">{t.common.tempo}</span>
-            <input
-              type="range"
-              min={25}
-              max={150}
-              step={5}
-              value={Math.round(rate * 100)}
-              onChange={(e) => setRate(Number(e.target.value) / 100)}
-              onKeyDown={(e) => e.preventDefault()}
-            />
-            <span className="tempo-value">{t.pct(Math.round(rate * 100))}</span>
-          </label>
-        )}
-
+      <div className="tz tz-tools">
         <button
           className={`btn icon ghost${panelOpen ? ' active' : ''}`}
           onClick={() => update({ sidePanelOpen: !panelOpen })}
@@ -250,6 +169,101 @@ export function TransportBar() {
         >
           <Icon name="settings" />
         </button>
+      </div>
+
+      {/* Deck: mit Stück eine eigene Zeile über die volle Breite, im freien Spiel nur Aufnahme und Metronom */}
+      <div className="tz tz-transport transport-controls">
+        <div className="deck-keys">
+          {song && (
+            <button
+              className="btn round"
+              onClick={() => seek(0)}
+              title={t.transport.toStart}
+              aria-label={t.transport.toStart}
+            >
+              <Icon name="start" />
+            </button>
+          )}
+          {song && (
+            <button
+              className="btn round play"
+              onClick={togglePlay}
+              title={t.transport.playTitle}
+              aria-label={playing ? t.transport.pause : t.transport.play}
+            >
+              <Icon name={playing ? 'pause' : 'play'} />
+            </button>
+          )}
+          <button
+            className={`btn round rec${recording ? ' active' : ''}`}
+            onClick={toggleRecording}
+            title={recording ? t.transport.recordStop : t.transport.recordStart}
+            aria-pressed={recording !== null}
+            aria-label={t.transport.record}
+          >
+            <Icon name={recording ? 'stop' : 'rec'} />
+          </button>
+        </div>
+
+        {/* Ohne Stück gibt es nichts zu spulen: Regler bleibt im DOM (Ref), wird aber ausgeblendet */}
+        <div className="deck-track" hidden={!song}>
+          <input
+            ref={sliderRef}
+            className="position"
+            type="range"
+            min={0}
+            step={0.01}
+            defaultValue={0}
+            disabled={!song}
+            hidden={!song}
+            aria-label={t.transport.position}
+            onPointerDown={() => (dragging.current = true)}
+            onPointerUp={() => (dragging.current = false)}
+            onChange={(e) => seek(Number(e.target.value))}
+            onKeyDown={(e) => e.preventDefault()}
+          />
+          <span ref={timeRef} className="time lcd" hidden={!song} />
+          <span ref={barRef} className="bar-no" hidden={!song} />
+        </div>
+
+        <div className="deck-aux">
+          {song && (
+            <button
+              className={`btn round toggle${loopEnabled ? ' active' : ''}`}
+              onClick={toggleLoop}
+              title={t.transport.loopTitle}
+              aria-pressed={loopEnabled}
+              aria-label={t.transport.loop}
+            >
+              <Icon name="loop" />
+            </button>
+          )}
+          <button
+            className={`btn round toggle${metronome ? ' active' : ''}`}
+            ref={metroRef}
+            onClick={toggleMetronome}
+            title={t.transport.metronomeTitle}
+            aria-pressed={metronome}
+            aria-label={t.transport.metronome}
+          >
+            <Icon name="metronome" />
+          </button>
+          {song && (
+            <label className="tempo" title={t.transport.tempoTitle}>
+              <span className="tempo-label">{t.common.tempo}</span>
+              <input
+                type="range"
+                min={25}
+                max={150}
+                step={5}
+                value={Math.round(rate * 100)}
+                onChange={(e) => setRate(Number(e.target.value) / 100)}
+                onKeyDown={(e) => e.preventDefault()}
+              />
+              <span className="tempo-value">{t.pct(Math.round(rate * 100))}</span>
+            </label>
+          )}
+        </div>
       </div>
 
       {/* Klang-Status schwebend statt im Fluss: ein Textwechsel beim ersten Klick darf die Knöpfe nicht verschieben */}
