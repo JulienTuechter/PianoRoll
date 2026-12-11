@@ -11,6 +11,7 @@
 /* Hallmark · redesign: full, app scope · 2026-11-18 · history, catalogue, backup recomposed in Kiln (locked) · history: the level now as one Fraunces figure beside the practice curve, facts as a hairline stat grid, bars as two heat strips on shared columns (no text on heat), the log with figures · catalogue: a repertoire in columns by grade · backup: led by the last backup as a fact in a smoked well, one ghost action each, no second filled primary */
 /* Hallmark · finish-review: subagent · fix · 8 findings · 8 resolved (bar values under the strips, per-action status, no green beside the ramp, phone states captured and run rows restacked, caption break, flush catalogue rules, tag on the composer line, tooltip flips below) · dismissed 41 on .stage-col, pre-existing and outside these screens, body ink inherited */
 /* Hallmark · redesign: full, app scope · 2026-12-11 · toolbar and settings recomposed in Kiln (locked) · toolbar: a masthead (wordmark, destinations, the piece by name in Fraunces, view and mode, tools) over a full-width deck with a song (Play as the one ember, the scrubber taking the room, clock and bar as two separate figures, loop, metronome, tempo); free play stays one row; destinations drop to icons with their names kept for assistive tech under 1280px · settings: an index rail that marks the section in view beside one scrolling pane, rows read text left and switch right, actions fixed at the rail's foot, a tab row and a two-column footer on a phone · reworded: the clock no longer joins time and bar with a middle dot (63) */
+/* Hallmark · redesign: full, app scope · 2026-12-11 · side panel and the playing stage in Kiln (locked) · side panel: 360px, section heads in Fraunces, rows read text left and switch right as in the settings, the harmony panel leads with the chord and what comes next and keeps its preferences below a hairline, segment choices span the panel · playing: with the mouse at rest the masthead, deck and timeline leave the layout so the stage reaches the top (no dark band); woken, they lie over the stage and dock again on pause or stop · dropped: the lone dash shown when no chord was held */
 @import url('./tokens.css');
 @import url('./base.css');
 
@@ -44,7 +45,7 @@
   --control: 36px;
   /* Bühne: Höhe der Klaviatur, Bedienelemente fast schwarz und halbtransparent */
   --kb-h: clamp(110px, 18vh, 180px);
-  --panel-w: 320px;
+  --panel-w: 360px;
   --color-chrome: oklch(9% 0.01 40 / 0.78);
   --color-chrome-panel: oklch(12% 0.012 40 / 0.86);
   --control-s: 32px;
@@ -1154,29 +1155,60 @@ input[type='range']:disabled {
   padding-right: calc(var(--panel-w) + var(--space-lg));
 }
 
-/* ── Spielmodus: Bedienelemente blenden aus, solange gespielt wird und die Maus ruht ── */
-.transport,
-.timeline,
+/* ── Playing: the chrome hands its room to the stage ──────────────────
+ * Beim Spielen bei ruhender Maus verschwinden Kopf- und Taktleiste ganz: die Bühne reicht bis oben,
+ * kein schwarzer Streifen bleibt stehen. Holt die Maus sie zurück, legen sie sich über die Bühne,
+ * statt sie wieder zu verkleinern; erst Stoppen oder Pause docken sie wieder an. */
+.app {
+  position: relative;
+}
+.chrome {
+  flex: none;
+  position: relative;
+  z-index: 4;
+  transition: opacity var(--dur-long) var(--ease-out);
+}
+.app:is(.chrome-hidden, .chrome-overlay) .chrome {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+.app.chrome-overlay .chrome {
+  background: var(--color-paper);
+  box-shadow: 0 12px 32px var(--color-backdrop);
+}
+.app.chrome-hidden .chrome {
+  opacity: 0;
+}
+.app.chrome-hidden .chrome:is(:hover, :has(:focus-visible)) {
+  opacity: 1;
+}
 .side {
   transition: opacity var(--dur-long) var(--ease-out);
 }
-.app.immersive .transport,
-.app.immersive .timeline,
 .app.immersive .side {
   opacity: 0;
 }
-.app.immersive .transport:is(:hover, :focus-within),
-.app.immersive .timeline:is(:hover, :focus-within),
-.app.immersive .side:is(:hover, :focus-within) {
+.app.immersive .side:is(:hover, :has(:focus-visible)) {
   opacity: 1;
 }
 .app.immersive .stage-col,
 .app.immersive .keyboard-input {
   cursor: none;
 }
+@media (prefers-reduced-motion: reduce) {
+  .chrome,
+  .side {
+    transition: none;
+  }
+}
 .panel {
-  padding: 0 var(--space-lg) var(--space-md);
+  padding: 0 var(--space-lg);
   border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+.panel-section[open] {
+  padding-bottom: var(--space-lg);
 }
 .panel:last-child {
   border-bottom: 0;
@@ -1184,6 +1216,9 @@ input[type='range']:disabled {
 .panel-section > summary {
   list-style: none;
   cursor: pointer;
+}
+.side .panel-section[open] > summary {
+  margin-bottom: var(--space-2xs);
 }
 .panel-section > summary::-webkit-details-marker {
   display: none;
@@ -1196,12 +1231,12 @@ input[type='range']:disabled {
   align-items: center;
   justify-content: space-between;
   max-width: none;
-  min-height: 48px;
+  min-height: 56px;
   margin: 0;
-  font-family: var(--font-body);
-  font-size: var(--text-md);
-  font-weight: 500;
-  letter-spacing: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--tracking-display);
   color: var(--color-ink);
 }
 .panel-section > summary h2::after {
@@ -1359,14 +1394,23 @@ input[type='range']:disabled {
 }
 
 /* ── Harmony panel ────────────────────────────────────────────────── */
-.harmony-switches .check {
-  margin: var(--space-2xs) 0;
+.harmony-switches {
+  margin-bottom: var(--space-sm);
+}
+.harmony-free {
+  padding-top: var(--space-xs);
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+.harmony-prefs:not(:first-child) {
+  margin-top: var(--space-lg);
+  padding-top: var(--space-2xs);
+  border-top: var(--rule-hair) solid var(--color-rule);
 }
 .chord-now {
   display: flex;
   align-items: baseline;
   gap: var(--space-sm);
-  margin-top: var(--space-sm);
+  margin-top: var(--space-xs);
   opacity: 0.55;
   transition: opacity var(--dur-long) var(--ease-out);
 }
@@ -3033,5 +3077,43 @@ button.chord-numeral {
     row-gap: var(--space-xs);
     padding-block: var(--space-xs);
     overflow-x: visible;
+  }
+}
+
+/* ── Side panel rows: text left, switch right, as in the settings ──── */
+.side .check {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-md);
+  min-height: 40px;
+  margin: 0;
+  color: var(--color-ink);
+  line-height: 1.35;
+}
+.side .check input[type='checkbox'] {
+  margin: 0;
+}
+.side .help {
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+.side .check + .help {
+  margin-top: 0;
+}
+.side .field {
+  margin: var(--space-md) 0 var(--space-2xs);
+}
+.side .seg {
+  display: flex;
+  width: 100%;
+}
+.side .seg button {
+  flex: 1;
+}
+/* Auf dem Telefon deckt die Leiste fast die ganze Bühne: deckend, damit die Anzeige dahinter nicht durchscheint */
+@media (max-width: 560px) {
+  .side {
+    background: linear-gradient(var(--color-chrome-panel), var(--color-chrome-panel)), var(--color-paper);
   }
 }

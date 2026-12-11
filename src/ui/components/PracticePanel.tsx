@@ -125,7 +125,9 @@ export function PracticeTools() {
           checked={s.metronome}
           onChange={(e) => s.update({ metronome: e.target.checked })}
         />
-        {t.transport.metronome} <kbd>Shift</kbd>+<kbd>M</kbd>
+        <span>
+          {t.transport.metronome} <kbd>Shift</kbd>+<kbd>M</kbd>
+        </span>
       </label>
       <p className="help">{song ? t.practice.metronomeSong : t.practice.metronomeFree}</p>
       <label className="field">

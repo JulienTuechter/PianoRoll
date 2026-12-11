@@ -86,12 +86,10 @@ function FreePlay({ onStage }: { onStage: boolean }) {
   return (
     <div className="harmony-free">
       {/* Ohne Stück steht der Akkord groß auf der Bühne (Harmonie-Leiste) – hier nicht doppelt zeigen */}
-      {!onStage && (
+      {!onStage && chord && (
         <div className={`chord-now${chordSounding ? ' sounding' : ''}`}>
-          <span className="chord-symbol">
-            {chord ? `${chord.dyad?.assumed ? '≈ ' : ''}${chord.symbol}` : '–'}
-          </span>
-          {chord && chordNumeral && <NumeralLink numeral={chordNumeral} />}
+          <span className="chord-symbol">{`${chord.dyad?.assumed ? '≈ ' : ''}${chord.symbol}`}</span>
+          {chordNumeral && <NumeralLink numeral={chordNumeral} />}
         </div>
       )}
       {!onStage && (
@@ -104,53 +102,6 @@ function FreePlay({ onStage }: { onStage: boolean }) {
           {chord && !chordSounding && !dyadAmbiguous && `, ${t.harmony.lastPlayed}`}
         </p>
       )}
-
-      <label className="field">
-        <span>
-          {t.common.key}{' '}
-          {key && (
-            <strong className="key-name">
-              {keyName(key, t)}
-              {keySource === 'auto' && (
-                <span className="muted">
-                  {' '}
-                  (
-                  {keyConfidence > 0.5
-                    ? t.harmony.confidence.sure
-                    : keyConfidence > 0.15
-                      ? t.harmony.confidence.likely
-                      : t.harmony.confidence.unsure}
-                  )
-                </span>
-              )}
-              {keySource === 'song' && <span className="muted"> {t.harmony.fromSong}</span>}
-            </strong>
-          )}
-          {!key && <span className="muted">{t.harmony.keyUnknownShort}</span>}
-        </span>
-        <select
-          value={keyValue(s.harmonyKey)}
-          onChange={(e) => {
-            const v = e.target.value;
-            if (v === 'auto') s.update({ harmonyKey: null });
-            else {
-              const [p, mode] = v.split('-');
-              s.update({ harmonyKey: { tonicPc: Number(p), mode: mode === 'minor' ? 'minor' : 'major' } });
-            }
-          }}
-          aria-label={t.common.key}
-        >
-          <option value="auto">{t.harmony.keyAuto}</option>
-          {allKeys().map((k) => (
-            <option key={keyValue(k)} value={keyValue(k)}>
-              {keyName(k, t)}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <SuggestionSettings />
-      {!onStage && <BluesGuide />}
 
       {!onStage && suggestions.length > 0 && (
         <>
@@ -169,6 +120,55 @@ function FreePlay({ onStage }: { onStage: boolean }) {
           {key && reason && <p className="help">{surpriseText(reason, key, t)}</p>}
         </>
       )}
+
+      <div className="harmony-prefs">
+        <label className="field">
+          <span>
+            {t.common.key}{' '}
+            {key && (
+              <strong className="key-name">
+                {keyName(key, t)}
+                {keySource === 'auto' && (
+                  <span className="muted">
+                    {' '}
+                    (
+                    {keyConfidence > 0.5
+                      ? t.harmony.confidence.sure
+                      : keyConfidence > 0.15
+                        ? t.harmony.confidence.likely
+                        : t.harmony.confidence.unsure}
+                    )
+                  </span>
+                )}
+                {keySource === 'song' && <span className="muted"> {t.harmony.fromSong}</span>}
+              </strong>
+            )}
+            {!key && <span className="muted">{t.harmony.keyUnknownShort}</span>}
+          </span>
+          <select
+            value={keyValue(s.harmonyKey)}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v === 'auto') s.update({ harmonyKey: null });
+              else {
+                const [p, mode] = v.split('-');
+                s.update({ harmonyKey: { tonicPc: Number(p), mode: mode === 'minor' ? 'minor' : 'major' } });
+              }
+            }}
+            aria-label={t.common.key}
+          >
+            <option value="auto">{t.harmony.keyAuto}</option>
+            {allKeys().map((k) => (
+              <option key={keyValue(k)} value={keyValue(k)}>
+                {keyName(k, t)}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <SuggestionSettings />
+      </div>
+      {!onStage && <BluesGuide />}
     </div>
   );
 }

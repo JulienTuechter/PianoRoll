@@ -31,7 +31,7 @@ export function App() {
   const panelOpen = useSettings((s) => s.sidePanelOpen);
   // Im Lernmodus gelten die Einstellungen der Seitenleiste nicht
   const theoryOpen = useApp((s) => s.theoryOpen);
-  const immersive = useImmersive();
+  const chrome = useImmersive();
 
   useLocaleSync();
   useEffect(() => startRuntime(), []);
@@ -47,9 +47,14 @@ export function App() {
   }, [activeDeviceId]);
 
   return (
-    <div className={`app${immersive ? ' immersive' : ''}${panelOpen && !theoryOpen ? ' panel-open' : ''}`}>
-      <TransportBar />
-      <MeasureTimeline />
+    <div
+      className={`app chrome-${chrome}${chrome === 'hidden' ? ' immersive' : ''}${panelOpen && !theoryOpen ? ' panel-open' : ''}`}
+    >
+      {/* Kopf- und Taktleiste: beim Spielen ausgeblendet geben sie ihren Platz an die Bühne ab */}
+      <div className="chrome">
+        <TransportBar />
+        <MeasureTimeline />
+      </div>
       <main className="main">
         {/* Notenbereich und Klaviatur teilen sich exakt dieselbe Breite; die Bühne zeichnet beide */}
         <div className="stage-col">
