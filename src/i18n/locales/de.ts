@@ -619,7 +619,8 @@ export const de = {
   },
 
   errors: {
-    notMidi: (name: string) => `„${name}“ ist weder eine MIDI- noch eine MusicXML-Datei (.mid, .midi, .musicxml, .mxl, .xml).`,
+    notMidi: (name: string) =>
+      `„${name}“ ist weder eine MIDI- noch eine MusicXML-Datei (.mid, .midi, .musicxml, .mxl, .xml).`,
     midiInvalid: (detail: string) => `Die Datei ist keine gültige MIDI-Datei (${detail}).`,
     musicXmlInvalid: (detail: string) => `Die Datei ist keine gültige MusicXML-Datei (${detail}).`,
     midiEmpty: 'Die Datei enthält keine Noten.',

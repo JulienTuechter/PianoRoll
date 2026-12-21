@@ -486,7 +486,8 @@ export const en: Messages = {
     sortRecent: 'Last practised',
     sortTitle: 'Title',
     sortAdded: 'Added',
-    empty: 'No pieces yet. Drag a MIDI or MusicXML file here, load the demo piece or pick one from the catalogue.',
+    empty:
+      'No pieces yet. Drag a MIDI or MusicXML file here, load the demo piece or pick one from the catalogue.',
     colLastPracticed: 'Last practised',
     colBest: 'Best',
     catalogTag: 'Catalogue',
@@ -608,7 +609,8 @@ export const en: Messages = {
   },
 
   errors: {
-    notMidi: (name) => `“${name}” is neither a MIDI nor a MusicXML file (.mid, .midi, .musicxml, .mxl, .xml).`,
+    notMidi: (name) =>
+      `“${name}” is neither a MIDI nor a MusicXML file (.mid, .midi, .musicxml, .mxl, .xml).`,
     midiInvalid: (detail) => `The file is not a valid MIDI file (${detail}).`,
     musicXmlInvalid: (detail) => `The file is not a valid MusicXML file (${detail}).`,
     midiEmpty: 'The file contains no notes.',
