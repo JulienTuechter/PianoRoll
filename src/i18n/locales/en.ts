@@ -98,7 +98,7 @@ export const en: Messages = {
     startHint: 'Just start playing: this view disappears with the first note. The library is always up top.',
     fallingNotes: 'Falling notes',
     keyboard: 'Keyboard',
-    dropFile: 'Drop the MIDI file to load it',
+    dropFile: 'Drop the MIDI or MusicXML file to load it',
   },
 
   hud: {
@@ -477,7 +477,7 @@ export const en: Messages = {
     renameLabel: (title) => `Rename ${title}`,
     deleteLabel: (title) => `Delete ${title}`,
     newTitle: 'New title',
-    addFile: 'Add MIDI file …',
+    addFile: 'Add MIDI or MusicXML file …',
     demo: 'Demo piece',
     demoTitle: 'Demo: First steps',
     closeCurrent: 'Close the current piece',
@@ -486,7 +486,7 @@ export const en: Messages = {
     sortRecent: 'Last practised',
     sortTitle: 'Title',
     sortAdded: 'Added',
-    empty: 'No pieces yet. Drag a MIDI file here, load the demo piece or pick one from the catalogue.',
+    empty: 'No pieces yet. Drag a MIDI or MusicXML file here, load the demo piece or pick one from the catalogue.',
     colLastPracticed: 'Last practised',
     colBest: 'Best',
     catalogTag: 'Catalogue',
@@ -608,9 +608,10 @@ export const en: Messages = {
   },
 
   errors: {
-    notMidi: (name) => `“${name}” is not a MIDI file (.mid/.midi).`,
+    notMidi: (name) => `“${name}” is neither a MIDI nor a MusicXML file (.mid, .midi, .musicxml, .mxl, .xml).`,
     midiInvalid: (detail) => `The file is not a valid MIDI file (${detail}).`,
-    midiEmpty: 'The MIDI file contains no notes.',
+    musicXmlInvalid: (detail) => `The file is not a valid MusicXML file (${detail}).`,
+    midiEmpty: 'The file contains no notes.',
     songMissing: 'Piece not found in the library.',
     pieceMissing: (slug) => `The piece “${slug}” is not (or no longer) in the online library.`,
     scoreFailed: 'Could not create the sheet music image.',

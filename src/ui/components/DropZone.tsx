@@ -3,7 +3,7 @@ import { loadFile } from '../runtime';
 import { useApp } from '../store/app-store';
 import { useT } from '../i18n';
 
-/** Fenster-weites Drag & Drop für MIDI-Dateien. */
+/** Fenster-weites Drag & Drop für MIDI- und MusicXML-Dateien. */
 export function DropZone() {
   const t = useT();
   const dragging = useApp((s) => s.dragging);

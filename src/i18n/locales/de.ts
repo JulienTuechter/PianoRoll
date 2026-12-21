@@ -101,7 +101,7 @@ export const de = {
       'Spiel einfach los: diese Ansicht verschwindet beim ersten Ton. Die Bibliothek erreichst du jederzeit oben.',
     fallingNotes: 'Fallende Noten',
     keyboard: 'Klaviatur',
-    dropFile: 'MIDI-Datei loslassen zum Laden',
+    dropFile: 'MIDI- oder MusicXML-Datei loslassen zum Laden',
   },
 
   hud: {
@@ -485,7 +485,7 @@ export const de = {
     renameLabel: (title: string) => `${title} umbenennen`,
     deleteLabel: (title: string) => `${title} löschen`,
     newTitle: 'Neuer Titel',
-    addFile: 'MIDI-Datei hinzufügen …',
+    addFile: 'MIDI- oder MusicXML-Datei hinzufügen …',
     demo: 'Demo-Stück',
     demoTitle: 'Demo: Erste Schritte',
     closeCurrent: 'Aktuelles Stück schließen',
@@ -495,7 +495,7 @@ export const de = {
     sortTitle: 'Titel',
     sortAdded: 'Hinzugefügt',
     empty:
-      'Noch keine Stücke. Zieh eine MIDI-Datei hierher, lade das Demo-Stück oder wähle eins aus dem Stückkatalog.',
+      'Noch keine Stücke. Zieh eine MIDI- oder MusicXML-Datei hierher, lade das Demo-Stück oder wähle eins aus dem Stückkatalog.',
     colLastPracticed: 'Zuletzt geübt',
     colBest: 'Beste',
     catalogTag: 'Katalog',
@@ -619,9 +619,10 @@ export const de = {
   },
 
   errors: {
-    notMidi: (name: string) => `„${name}“ ist keine MIDI-Datei (.mid/.midi).`,
+    notMidi: (name: string) => `„${name}“ ist weder eine MIDI- noch eine MusicXML-Datei (.mid, .midi, .musicxml, .mxl, .xml).`,
     midiInvalid: (detail: string) => `Die Datei ist keine gültige MIDI-Datei (${detail}).`,
-    midiEmpty: 'Die MIDI-Datei enthält keine Noten.',
+    musicXmlInvalid: (detail: string) => `Die Datei ist keine gültige MusicXML-Datei (${detail}).`,
+    midiEmpty: 'Die Datei enthält keine Noten.',
     songMissing: 'Stück nicht in der Bibliothek gefunden.',
     pieceMissing: (slug: string) => `Das Stück „${slug}“ gibt es nicht (mehr) in der Online-Bibliothek.`,
     scoreFailed: 'Notenbild konnte nicht erzeugt werden.',

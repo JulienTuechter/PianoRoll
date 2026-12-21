@@ -175,7 +175,7 @@ export function playableNotes(song: Song): NoteEvent[] {
 export function titleFromFileName(name: string): string {
   return (
     name
-      .replace(/\.(mid|midi)$/i, '')
+      .replace(/\.(mid|midi|musicxml|mxl|xml)$/i, '')
       .replace(/[_]+/g, ' ')
       .trim() || 'Unbenannt'
   );

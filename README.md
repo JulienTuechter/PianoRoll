@@ -110,7 +110,7 @@ library/          slugs.json (stable URLs) and redirects.json for the library pa
 public/library/   catalog.json + midi/: pieces for the app catalogue and the library pages
 ```
 
-`src/core` covers MIDI input, file loading, the note model, transport, the wait and performance engines, scoring, chord and key detection, harmony suggestions, music theory lessons, the notation builder, recorder, quantizer, MIDI/MusicXML export and audio. It must not import React, and ESLint enforces this.
+`src/core` covers MIDI input, file loading (MIDI and MusicXML/MXL import), the note model, transport, the wait and performance engines, scoring, chord and key detection, harmony suggestions, music theory lessons, the notation builder, recorder, quantizer, MIDI/MusicXML export and audio. It must not import React, and ESLint enforces this.
 
 ### Adding a style or a lesson
 

@@ -30,6 +30,7 @@ import {
   TempoMap,
   type MeasureInfo,
 } from '../core/note-event-model/tempo-map';
+import { detectScoreFormat, musicXmlToMidi, MusicXmlError } from '../core/musicxml-loader/musicxml';
 import { firstNoteIndexAtOrAfter } from '../core/note-event-model/notes';
 import type { NoteEvent, Song, TrackInfo } from '../core/note-event-model/types';
 import { NoteScheduler } from '../core/playback/note-scheduler';
@@ -560,19 +561,30 @@ function showError(err: unknown): void {
 export function errorMessage(err: unknown): string {
   if (err instanceof MidiFileError)
     return err.code === 'empty' ? t().errors.midiEmpty : t().errors.midiInvalid(err.detail ?? '');
+  if (err instanceof MusicXmlError) return t().errors.musicXmlInvalid(err.detail);
   return err instanceof Error ? err.message : String(err);
 }
 
-/** Lädt Bytes, legt sie in der Bibliothek ab und öffnet das Stück (mit gespeicherten Korrekturen). */
+/**
+ * Lädt Bytes, legt sie in der Bibliothek ab und öffnet das Stück (mit gespeicherten Korrekturen).
+ * MusicXML wird vorher in MIDI umgerechnet; die Bibliothek speichert immer MIDI-Bytes.
+ */
 async function importAndOpen(
-  bytes: Uint8Array,
+  input: Uint8Array,
   fileName: string,
   source: SongSource,
   title?: string,
 ): Promise<void> {
   const s = useSettings.getState();
+  let bytes = input;
+  let scoreTitle: string | null = null;
+  if (detectScoreFormat(fileName, input) === 'musicxml') {
+    const converted = await musicXmlToMidi(input);
+    bytes = converted.bytes;
+    scoreTitle = converted.title;
+  }
   const parsed = loadMidiFile(bytes, {
-    title: title ?? titleFromFileName(fileName),
+    title: title ?? scoreTitle ?? titleFromFileName(fileName),
     splitPoint: s.splitPoint,
   });
   try {
@@ -595,12 +607,13 @@ export async function importBytes(
 }
 
 export async function loadFile(file: File): Promise<void> {
-  if (!/\.(mid|midi)$/i.test(file.name)) {
-    showError(t().errors.notMidi(file.name));
-    return;
-  }
   try {
-    await importAndOpen(new Uint8Array(await file.arrayBuffer()), file.name, 'file');
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!detectScoreFormat(file.name, bytes)) {
+      showError(t().errors.notMidi(file.name));
+      return;
+    }
+    await importAndOpen(bytes, file.name, 'file');
     useApp.getState().set({ libraryOpen: false });
   } catch (err) {
     showError(err);

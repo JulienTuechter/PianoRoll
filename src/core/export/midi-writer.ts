@@ -13,6 +13,8 @@ export interface MidiExportTrack {
   channel: number;
   notes: MidiExportNote[];
   pedal?: { tick: number; down: boolean }[];
+  /** GM-Programm (0..127); fehlt es, wird kein Program Change geschrieben */
+  program?: number;
 }
 
 export interface MidiExport {
@@ -23,6 +25,27 @@ export interface MidiExport {
   key: MusicalKey | null;
   title: string;
   tracks: MidiExportTrack[];
+  /** Weitere Wechsel nach Tick 0 (die Startwerte stehen in bpm/numerator/denominator/key) */
+  tempoChanges?: { tick: number; bpm: number }[];
+  timeSignatureChanges?: { tick: number; numerator: number; denominator: number }[];
+  keyChanges?: { tick: number; key: MusicalKey | null }[];
+}
+
+function tempoEvent(tick: number, bpm: number): TimedEvent {
+  const us = Math.round(60_000_000 / bpm);
+  return { tick, order: 1, bytes: [0xff, 0x51, 0x03, (us >> 16) & 0xff, (us >> 8) & 0xff, us & 0xff] };
+}
+
+function timeSignatureEvent(tick: number, numerator: number, denominator: number): TimedEvent {
+  return {
+    tick,
+    order: 1,
+    bytes: [0xff, 0x58, 0x04, numerator, Math.round(Math.log2(denominator)), 24, 8],
+  };
+}
+
+function keyEvent(tick: number, key: MusicalKey | null): TimedEvent {
+  return { tick, order: 1, bytes: [0xff, 0x59, 0x02, keyFifths(key) & 0xff, key?.mode === 'minor' ? 1 : 0] };
 }
 
 function vlq(n: number): number[] {
@@ -32,8 +55,11 @@ function vlq(n: number): number[] {
   return bytes;
 }
 
+/** Latin-1, solange es reicht (so liest auch @tonejs/midi Umlaute richtig), sonst UTF-8 */
 function text(meta: number, s: string): number[] {
-  const bytes = [...new TextEncoder().encode(s)];
+  const bytes = [...s].every((c) => c.charCodeAt(0) <= 0xff)
+    ? [...s].map((c) => c.charCodeAt(0))
+    : [...new TextEncoder().encode(s)];
   return [0xff, meta, ...vlq(bytes.length), ...bytes];
 }
 
@@ -69,29 +95,21 @@ function encodeTrack(events: TimedEvent[]): number[] {
  * Tonarten falsch kodiert. Spur 0 enthält Titel, Tempo, Taktart und Tonart.
  */
 export function writeMidi(e: MidiExport): Uint8Array<ArrayBuffer> {
-  const usPerQuarter = Math.round(60_000_000 / e.bpm);
   const conductor: TimedEvent[] = [
     { tick: 0, order: 1, bytes: text(0x03, e.title) },
-    {
-      tick: 0,
-      order: 1,
-      bytes: [0xff, 0x51, 0x03, (usPerQuarter >> 16) & 0xff, (usPerQuarter >> 8) & 0xff, usPerQuarter & 0xff],
-    },
-    {
-      tick: 0,
-      order: 1,
-      bytes: [0xff, 0x58, 0x04, e.numerator, Math.round(Math.log2(e.denominator)), 24, 8],
-    },
-    {
-      tick: 0,
-      order: 1,
-      bytes: [0xff, 0x59, 0x02, keyFifths(e.key) & 0xff, e.key?.mode === 'minor' ? 1 : 0],
-    },
+    tempoEvent(0, e.bpm),
+    timeSignatureEvent(0, e.numerator, e.denominator),
+    keyEvent(0, e.key),
+    ...(e.tempoChanges ?? []).map((c) => tempoEvent(c.tick, c.bpm)),
+    ...(e.timeSignatureChanges ?? []).map((c) => timeSignatureEvent(c.tick, c.numerator, c.denominator)),
+    ...(e.keyChanges ?? []).map((c) => keyEvent(c.tick, c.key)),
   ];
   const tracks = [encodeTrack(conductor)];
   for (const t of e.tracks) {
     const ch = t.channel & 0x0f;
     const evs: TimedEvent[] = [{ tick: 0, order: 1, bytes: text(0x03, t.name) }];
+    if (t.program !== undefined)
+      evs.push({ tick: 0, order: 1, bytes: [0xc0 | ch, Math.max(0, Math.min(127, t.program))] });
     for (const n of t.notes) {
       const vel = Math.max(1, Math.min(127, Math.round(n.velocity * 127)));
       evs.push({ tick: n.startTick, order: 2, bytes: [0x90 | ch, n.midi & 0x7f, vel] });

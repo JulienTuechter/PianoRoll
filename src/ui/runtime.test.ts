@@ -97,6 +97,28 @@ describe('Stück laden', () => {
     expect(useApp.getState().error).toMatch(/notizen\.txt/);
   });
 
+  it('importiert MusicXML-Dateien über MIDI in die Bibliothek', async () => {
+    const xml = `<?xml version="1.0"?><score-partwise><work><work-title>Kleines Lied</work-title></work>
+      <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+      <part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes>
+        <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration></note></measure></part></score-partwise>`;
+    await rt.loadFile(new File([xml], 'lied.musicxml'));
+    expect(useApp.getState().error).toBeNull();
+    const song = useApp.getState().song!;
+    expect(song.title).toBe('Kleines Lied');
+    expect(song.notes.map((n) => n.midi)).toEqual([60]);
+    const entry = (await libraryRepo.list()).find((e) => e.id === song.id);
+    expect(entry?.fileName).toBe('lied.musicxml');
+    // Gespeichert sind MIDI-Bytes, damit Bibliothek und Datensicherung unverändert funktionieren
+    const bytes = await libraryRepo.getBytes(song.id);
+    expect(String.fromCharCode(...bytes!.subarray(0, 4))).toBe('MThd');
+  });
+
+  it('meldet kaputtes MusicXML lesbar', async () => {
+    await rt.loadFile(new File(['<score-partwise><part'], 'kaputt.musicxml'));
+    expect(useApp.getState().error).toMatch(/MusicXML/);
+  });
+
   it('übersetzt Ladefehler aus dem Kern', () => {
     expect(rt.errorMessage(new MidiFileError('x', 'empty'))).toMatch(/keine Noten|no notes/);
     expect(rt.errorMessage('kaputt')).toBe('kaputt');
