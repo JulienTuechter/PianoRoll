@@ -8,7 +8,7 @@ import { isZip, readZip } from './unzip';
  *
  * Unterstützt: score-partwise und score-timewise, Akkorde, Stimmen (backup/forward), Haltebögen,
  * Transposition, Tempo (sound/metronome), Taktart- und Tonartwechsel, Auftakte, Dynamik,
- * Haltepedal, Wiederholungen mit Volten. Nicht ausgeführt werden D.C./D.S./Coda-Sprünge.
+ * Haltepedal, Wiederholungen mit Volten sowie Sprünge (D.C., D.S., Coda, Fine).
  */
 
 const PPQ = 480;
@@ -174,7 +174,33 @@ interface ParsedMeasure {
   backwardRepeat: number | null;
   ending: number[] | null;
   endingStops: boolean;
+  // Sprungmarken: Ziele (segno/coda) und Sprünge am Taktende
+  segno: string | null;
+  coda: string | null;
+  toCoda: string | null;
+  daCapo: boolean;
+  dalSegno: string | null;
+  fine: boolean;
 }
+
+/** Was die Spielreihenfolge von einem Takt wissen muss; fehlende Sprungangaben gelten als „keine“. */
+export interface MeasureFlow {
+  forwardRepeat: boolean;
+  backwardRepeat: number | null;
+  ending: number[] | null;
+  endingStops: boolean;
+  segno?: string | null;
+  coda?: string | null;
+  toCoda?: string | null;
+  daCapo?: boolean;
+  dalSegno?: string | null;
+  fine?: boolean;
+}
+
+const DA_CAPO = /\bD\.\s?C\.|\bda\s+capo\b/i;
+const DAL_SEGNO = /\bD\.\s?S\.|\bdal\s+segno\b/i;
+const TO_CODA = /^\s*(to|zur|vers\s+la|alla)\s+coda\b/i;
+const FINE = /^\s*fine\.?\s*$/i;
 
 interface ParsedPart {
   id: string;
@@ -213,6 +239,12 @@ function parseMeasure(m: Element, st: PartState): ParsedMeasure {
     backwardRepeat: null,
     ending: null,
     endingStops: false,
+    segno: null,
+    coda: null,
+    toCoda: null,
+    daCapo: false,
+    dalSegno: null,
+    fine: false,
   };
   let cursor = 0;
   let lastStart = 0;
@@ -232,6 +264,16 @@ function parseMeasure(m: Element, st: PartState): ParsedMeasure {
     }
     const dyn = numAttr(s, 'dynamics');
     if (dyn !== undefined) st.velocity = Math.max(0.05, Math.min(1, (dyn / 100) * (90 / 127)));
+    const label = (name: string) => {
+      const v = s.getAttribute(name);
+      return v === null || v === 'no' ? null : v || 'yes';
+    };
+    out.segno ??= label('segno');
+    out.coda ??= label('coda');
+    out.toCoda ??= label('tocoda');
+    out.dalSegno ??= label('dalsegno');
+    if (label('dacapo')) out.daCapo = true;
+    if (label('fine')) out.fine = true;
     const damper = s.getAttribute('damper-pedal');
     if (damper) {
       const n = Number(damper);
@@ -276,7 +318,25 @@ function parseMeasure(m: Element, st: PartState): ParsedMeasure {
         break;
       case 'direction': {
         const at = cursor + ticks(num(el, 'offset') ?? 0);
-        const tempoSet = sound(kid(el, 'sound'), at);
+        const snd = kid(el, 'sound');
+        const tempoSet = sound(snd, at);
+        // Sprünge nur als Text/Symbol notiert (ohne <sound>-Angabe)?
+        const soundJumps = ['segno', 'coda', 'tocoda', 'dacapo', 'dalsegno', 'fine'].some((a) =>
+          snd?.hasAttribute(a),
+        );
+        if (!soundJumps) {
+          const words = kids(el, 'direction-type')
+            .flatMap((dt) => kids(dt, 'words'))
+            .map((w) => w.textContent ?? '')
+            .join(' ');
+          const symbol = (tag: string) => kids(el, 'direction-type').some((dt) => kid(dt, tag));
+          if (DA_CAPO.test(words)) out.daCapo = true;
+          else if (DAL_SEGNO.test(words)) out.dalSegno ??= 'yes';
+          else if (TO_CODA.test(words)) out.toCoda ??= 'yes';
+          else if (FINE.test(words)) out.fine = true;
+          else if (symbol('coda')) out.coda ??= 'yes';
+          if (symbol('segno')) out.segno ??= 'yes';
+        }
         for (const dt of kids(el, 'direction-type')) {
           const metro = kid(dt, 'metronome');
           const perMinute = num(metro, 'per-minute');
@@ -352,15 +412,13 @@ function parseMeasure(m: Element, st: PartState): ParsedMeasure {
   return out;
 }
 
-/** Spielreihenfolge der Takte mit ausgeführten Wiederholungen und Volten. */
-export function playbackOrder(
-  measures: readonly {
-    forwardRepeat: boolean;
-    backwardRepeat: number | null;
-    ending: number[] | null;
-    endingStops: boolean;
-  }[],
-): number[] {
+/**
+ * Spielreihenfolge der Takte mit ausgeführten Wiederholungen, Volten und Sprüngen.
+ * Nach D.C./D.S. gelten wie üblich (und wie in MuseScore voreingestellt): keine Wiederholungen mehr,
+ * bei Volten wird nur die letzte gespielt, „Fine“ beendet und „To Coda“ springt zur Coda.
+ * Jeder D.C./D.S. wird nur einmal ausgeführt.
+ */
+export function playbackOrder(measures: readonly MeasureFlow[]): number[] {
   // Volten-Nummern gelten vom Start- bis zum Stopp-Takt
   const endings: (number[] | null)[] = [];
   let open: number[] | null = null;
@@ -369,8 +427,32 @@ export function playbackOrder(
     endings.push(open);
     if (m.endingStops) open = null;
   }
+  // Höchste Volta-Nummer je zusammenhängender Voltengruppe (wird nach einem Sprung gespielt)
+  const groupMax: number[] = new Array<number>(measures.length).fill(0);
+  for (let a = 0; a < measures.length;) {
+    if (!endings[a]) {
+      a++;
+      continue;
+    }
+    let b = a;
+    while (b < measures.length && endings[b]) b++;
+    const max = Math.max(...endings.slice(a, b).flatMap((e) => e ?? []));
+    groupMax.fill(max, a, b);
+    a = b;
+  }
+
+  const find = (key: 'segno' | 'coda', label: string, from: number): number => {
+    const hits = measures.map((m, i) => (m[key] ? i : -1)).filter((i) => i >= 0);
+    const named = hits.find((i) => label !== 'yes' && measures[i]![key] === label);
+    if (named !== undefined) return named;
+    // Segno: der nächste davor; Coda: die nächste danach
+    if (key === 'segno') return [...hits].reverse().find((i) => i <= from) ?? hits[0] ?? -1;
+    return hits.find((i) => i > from) ?? hits[0] ?? -1;
+  };
 
   const order: number[] = [];
+  const usedJumps = new Set<number>();
+  let afterJump = false;
   let repeatStart = 0;
   let pass = 1;
   let jumped = false;
@@ -384,7 +466,7 @@ export function playbackOrder(
     }
     jumped = false;
     const ending = endings[i];
-    if (ending && ending.length && !ending.includes(pass)) {
+    if (ending && ending.length && !ending.includes(afterJump ? groupMax[i]! : pass)) {
       i++;
       continue;
     }
@@ -394,7 +476,7 @@ export function playbackOrder(
       repeatStart = i;
     }
     order.push(i);
-    if (m.backwardRepeat !== null) {
+    if (m.backwardRepeat !== null && !afterJump) {
       if (pass < m.backwardRepeat) {
         pass++;
         i = repeatStart;
@@ -403,6 +485,25 @@ export function playbackOrder(
       }
       pass = 1;
       repeatStart = i + 1;
+    }
+    if (afterJump && m.fine) break;
+    if (afterJump && m.toCoda) {
+      const target = find('coda', m.toCoda, i);
+      if (target > i) {
+        i = target;
+        continue;
+      }
+    }
+    if ((m.daCapo || m.dalSegno) && !usedJumps.has(i)) {
+      const target = m.daCapo ? 0 : find('segno', m.dalSegno!, i);
+      if (target >= 0) {
+        usedJumps.add(i);
+        afterJump = true;
+        pass = 1;
+        i = target;
+        jumped = true;
+        continue;
+      }
     }
     i++;
   }

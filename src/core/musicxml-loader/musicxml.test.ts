@@ -5,7 +5,14 @@ import { loadMidiFile } from '../midi-file-loader/load';
 import { buildNotation } from '../notation-builder/notation';
 import { buildMeasures, TempoMap } from '../note-event-model/tempo-map';
 import type { Hand, NoteEvent } from '../note-event-model/types';
-import { convertMusicXml, detectScoreFormat, musicXmlToMidi, MusicXmlError, playbackOrder } from './musicxml';
+import {
+  convertMusicXml,
+  detectScoreFormat,
+  musicXmlToMidi,
+  MusicXmlError,
+  playbackOrder,
+  type MeasureFlow,
+} from './musicxml';
 
 const PPQ = 480;
 
@@ -102,6 +109,67 @@ describe('MusicXML-Import', () => {
     expect(
       playbackOrder([m(), m({ forwardRepeat: true }), m({ backwardRepeat: 2 }), m({ backwardRepeat: 2 })]),
     ).toEqual([0, 1, 2, 1, 2, 3, 3]);
+  });
+
+  describe('Sprünge', () => {
+    const m = (o: Partial<MeasureFlow> = {}): MeasureFlow => ({
+      forwardRepeat: false,
+      backwardRepeat: null,
+      ending: null,
+      endingStops: false,
+      ...o,
+    });
+
+    it('D.C. al Fine', () => {
+      expect(playbackOrder([m(), m({ fine: true }), m(), m({ daCapo: true })])).toEqual([0, 1, 2, 3, 0, 1]);
+    });
+
+    it('D.S. al Coda mit benannten Marken', () => {
+      const order = playbackOrder([
+        m(),
+        m({ segno: 's1' }),
+        m({ toCoda: 'c1' }),
+        m(),
+        m({ dalSegno: 's1' }),
+        m({ coda: 'c1' }),
+        m(),
+      ]);
+      expect(order).toEqual([0, 1, 2, 3, 4, 1, 2, 5, 6]);
+    });
+
+    it('ohne Fine läuft D.C. bis zum Schluss und springt nur einmal', () => {
+      expect(playbackOrder([m(), m({ daCapo: true })])).toEqual([0, 1, 0, 1]);
+    });
+
+    it('spielt nach dem Sprung keine Wiederholung und nur die letzte Volta', () => {
+      const order = playbackOrder([
+        m(),
+        m({ ending: [1], endingStops: true, backwardRepeat: 2 }),
+        m({ ending: [2], endingStops: true }),
+        m({ daCapo: true }),
+      ]);
+      expect(order).toEqual([0, 1, 0, 2, 3, 0, 2, 3]);
+    });
+  });
+
+  it('liest Sprünge aus <sound> und aus reinem Text', () => {
+    const bar = (step: string, dirs = '') => `<measure>${dirs}${note(step, 4, 4)}</measure>`;
+    const dir = (inner: string, snd = '') =>
+      `<direction><direction-type>${inner}</direction-type>${snd}</direction>`;
+    // A [Segno] B [To Coda] C [D.S. al Coda] D(Coda)
+    const withSound = score(`<part id="P1">
+      <measure>${attrs()}${note('C', 4, 4)}</measure>
+      ${bar('D', dir('<segno/>', '<sound segno="segno"/>'))}
+      ${bar('E', dir('<words>To Coda</words>', '<sound tocoda="coda"/>'))}
+      ${bar('F', dir('<words>D.S. al Coda</words>', '<sound dalsegno="segno"/>'))}
+      ${bar('G', dir('<coda/>', '<sound coda="coda"/>'))}</part>`);
+    expect(load(withSound).notes.map((n) => n.midi)).toEqual([60, 62, 64, 65, 62, 64, 67]);
+
+    const wordsOnly = score(`<part id="P1">
+      <measure>${attrs()}${note('C', 4, 4)}</measure>
+      ${bar('D', dir('<words>Fine</words>'))}
+      ${bar('E', dir('<words>D.C. al Fine</words>'))}</part>`);
+    expect(load(wordsOnly).notes.map((n) => n.midi)).toEqual([60, 62, 64, 60, 62]);
   });
 
   it('setzt Auftakte als eigene Taktart, damit die Taktstriche stimmen', () => {
